@@ -412,11 +412,11 @@ One pattern: a native `<form>` with HTML constraints, `FormData` read in the sub
 ```
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://cdn.paddle.com; style-src 'self' 'unsafe-inline' https://cdn.paddle.com https://sandbox-cdn.paddle.com; img-src 'self' data:; font-src 'self'; connect-src 'self' https://*.paddle.com; frame-src https://challenges.cloudflare.com https://*.paddle.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types default; upgrade-insecure-requests
-  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
   Cross-Origin-Resource-Policy: same-origin
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), publickey-credentials-get=(self), publickey-credentials-create=(self)
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self "https://buy.paddle.com" "https://sandbox-buy.paddle.com"), publickey-credentials-get=(self), publickey-credentials-create=(self)
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 ```
@@ -430,6 +430,8 @@ Why each third-party entry exists:
 | `style-src https://cdn.paddle.com https://sandbox-cdn.paddle.com` | Paddle.js stylesheet |
 | `frame-src https://*.paddle.com`, `connect-src https://*.paddle.com` | Paddle checkout overlay and price previews |
 | `style-src 'unsafe-inline'` | Paddle.js and React Aria inject `<style>` elements |
+| `Permissions-Policy: payment=(self "https://buy.paddle.com" "https://sandbox-buy.paddle.com")` | Apple Pay and Google Pay inside the Paddle checkout frame (`allow="payment"`) |
+| `Cross-Origin-Opener-Policy: same-origin-allow-popups` | Payment popups opened from the checkout (PayPal) keep their opener |
 
 Scripts stay strict: no inline scripts, no `eval`, three allowed hosts, and a Trusted Types `default` policy that allows exactly two script URLs and HTML only when it contains no `<` (CSS text, never markup). `'unsafe-inline'` for styles is the one concession; exploiting it needs an HTML injection first, which Trusted Types blocks. Paddle.js was loaded for real under this policy with zero violations (see phase 4). HSTS with preload is set at Cloudflare. A CSP reporting endpoint waits for the backend `client-errors` endpoint.
 
