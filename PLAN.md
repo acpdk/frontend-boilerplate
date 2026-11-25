@@ -54,6 +54,7 @@ These were found during analysis. They go to the backend as small PRs, not worka
 4. **SSE `/api/v1/events`.** Promised in PLAN §9.5, not implemented. The frontend polls billing after checkout (§6.5) until it lands.
 5. **Proxy shared secret.** PLAN §8.3 mentions a shared header secret in addition to the Access service token; only the Access token is enforced (at the tunnel). That is enough. Update the backend PLAN so the two documents agree.
 6. **Staging origin.** Needed for preview deploys (§7.3): a second `APP_PUBLIC_ORIGIN` deployment, for example `staging.example.com`.
+7. **Webhook ingress.** `deploy/cloudflared/config.yaml` has no hostname for Paddle and Resend: `origin.` requires Access and providers cannot pass it. Add `hooks.example.com` routed only to `/api/v1/webhooks/*` (WAF rule or a path-restricted ingress), since the frontend proxy refuses webhooks (§6).
 
 ---
 
@@ -82,10 +83,15 @@ Versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. Only releas
 | Accessibility | `axe-core` in Playwright | WCAG 2.2 AA gate |
 | Lint/format | Biome | One tool, fast |
 | Package manager | pnpm with `minimumReleaseAge` | Supply-chain delay matching the backend policy |
+| Runtime for tooling | Node.js active LTS, pinned in `.nvmrc` and `engines` | No "current" releases in CI or builds |
+| Dependency updates | Renovate with a 14-day minimum release age, grouped weekly PRs | Updates arrive reviewed and delayed, never automatically merged for runtime dependencies |
+| Error reporting | CSP `report-to` + a small `/api/v1/client-errors` endpoint in the backend (no third-party SDK) | Stability visibility without sending personal data to another processor |
+
+Selection rule: only libraries with a stable major (≥ 1.0), active maintenance and a release older than two weeks. Each new runtime dependency needs a justification in the PR, as in the backend. Paraglide JS is the youngest choice here; if its maturity is a concern, Lingui is the drop-in alternative with the same compile-time model.
 
 ### 3.1 Pages vs Workers with static assets
 
-Cloudflare now recommends Workers with static assets for new projects and focuses new features there, while Pages remains supported. This plan targets **Pages**, as requested, and keeps the proxy as a plain `fetch` handler in `src/edge/proxy.ts`. `functions/api/[[path]].ts` is a three-line adapter, so moving to Workers static assets later means adding a `wrangler.jsonc` with `assets` and `run_worker_first: ["/api/*"]`, with no code changes. Decision point: revisit before phase 5.
+Cloudflare now recommends Workers with static assets for new projects and focuses new features there, while Pages remains supported. Recommendation: deploy on **Workers with static assets**, because it is where Cloudflare invests (stability over time) and it serves assets before the Worker by default, so only `/api/*` runs code. If Pages is a hard requirement, the plan works unchanged on Pages. Either way the code keeps the proxy as a plain `fetch` handler in `src/edge/proxy.ts`. `functions/api/[[path]].ts` is a three-line adapter, so moving to Workers static assets later means adding a `wrangler.jsonc` with `assets` and `run_worker_first: ["/api/*"]`, with no code changes. Decision point: confirm before phase 1 deploys anything.
 
 ---
 
@@ -243,7 +249,7 @@ Rules, all fail-closed:
 
 1. Only `/api/*` reaches the Function (`_routes.json`); static assets never invoke it.
 2. Target URL: `ORIGIN_URL` (for example `https://origin.example.com`) + original path and query. The host is fixed by config and never taken from the request (no SSRF).
-3. Request headers: copy an **allowlist** (`cookie`, `content-type`, `accept`, `accept-language`, `origin`, `sec-fetch-site`, `sec-fetch-mode`, `sec-fetch-dest`, `sec-gpc`, `idempotency-key`, `if-none-match`, `x-turnstile-token`, `user-agent`, `authorization` only for `/api/v1/` paths used by API keys). Drop any incoming `cf-access-*`. Add `CF-Access-Client-Id` and `CF-Access-Client-Secret` from Pages secrets.
+3. Request headers: copy an **allowlist** (`cookie`, `content-type`, `accept`, `accept-language`, `origin`, `sec-fetch-site`, `sec-fetch-mode`, `sec-fetch-dest`, `sec-gpc`, `idempotency-key`, `if-none-match`, `x-turnstile-token`, `user-agent`). `authorization` is **dropped**: API-key clients use `api.example.com`, never the browser origin. Drop any incoming `cf-access-*`. Add `CF-Access-Client-Id` and `CF-Access-Client-Secret` from Pages secrets.
 4. Leave `CF-Connecting-IP` alone: the origin is in the same zone, so Cloudflare sets it to the visitor IP. A deploy check (§8.3) fails if the origin host is not in the zone of the Pages custom domain.
 5. Response: stream the body; pass `set-cookie` (all values), `content-type`, `cache-control`, `retry-after`, `etag`, `x-request-id`, `ratelimit*`. No caching at the edge.
 6. Webhooks (`/api/v1/webhooks/*`) are **not** proxied from the browser origin: Paddle and Resend should target a dedicated hostname. The proxy answers `404` for them, so a misconfigured provider fails loudly.
@@ -264,7 +270,10 @@ Unit tests run the proxy with `@cloudflare/vitest-pool-workers` (workerd), with 
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self "https://*.paddle.com"), publickey-credentials-get=(self), publickey-credentials-create=(self)
-  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Reporting-Endpoints: csp="/api/v1/client-errors"
+  (CSP above also carries `report-to csp`)
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 /index.html
@@ -276,6 +285,8 @@ The exact Paddle hosts (including sandbox) are confirmed during phase 4 and cove
 ### 7.2 Client rules
 
 - No `dangerouslySetInnerHTML`; Trusted Types policy rejects it at runtime.
+- MSW and mock data are excluded from production builds by a build-time flag, and CI fails if the production bundle contains `msw`.
+- Paddle.js and Turnstile cannot use Subresource Integrity (vendor-updated scripts); they load only on the screens that need them, never on sign-in or settings.
 - Tokens from URL fragments and OIDC query parameters are removed with `history.replaceState` before any other code runs, so they never reach analytics, `Referer` or history.
 - Recovery codes and API key secrets live only in component state and are never cached by the query client.
 - `next` redirects accept relative same-origin paths only.
