@@ -2,7 +2,24 @@
 
 This guide adds a product screen for a module the backend exposes. The worked example is `notes`, the frontend counterpart of the backend's `modules/_template`. Every file named here exists in the repository, so you can read the finished version next to each step.
 
-Budget: about 30 minutes once the backend routes exist.
+Budget: about 30 minutes once the backend routes exist. The guide was checked by rebuilding the notes screen from it alone; the result passed `e2e/notes.spec.ts` on the first run.
+
+## Where things live
+
+| You need | Import from |
+|---|---|
+| `api`, `body` | `#src/core/api/client.ts` |
+| `queryClient` | `#src/core/api/query-client.ts` |
+| `m` (messages) | `#src/core/i18n/messages.ts` |
+| `formatDateTime` | `#src/core/i18n/format.ts` |
+| `Button`, `TextField`, `Section`, `Notice`, `ConfirmButton`, `ProblemAlert` | `#src/core/ui/<Name>.tsx` |
+| `field` (read a form value) | `#src/core/ui/form.ts` |
+| `Form` | `react-aria-components` |
+| `useOrg`, `requirePermission` | `#src/features/orgs/permissions.ts` |
+| `RequireFeature` | `#src/features/billing/RequireFeature.tsx` |
+| `useConsent` | `#src/features/privacy/queries.ts` |
+
+Besides `src/app/features/notes/`, `src/features/orgs/ApiKeysPage.tsx` is a good reference for a list with a create form and per-item actions.
 
 ## 0. Before you start
 
@@ -24,6 +41,10 @@ Record the backend commit and `sha256sum openapi.json` in `openapi.lock`. `pnpm 
 Create `src/app/features/<module>/queries.ts`. One `queryOptions` per read, one hook per write, nothing else:
 
 ```ts
+import { queryOptions, useMutation } from "@tanstack/react-query";
+import { api, body } from "#src/core/api/client.ts";
+import { queryClient } from "#src/core/api/query-client.ts";
+
 export const NOTES_READ = "notes.read";
 export const NOTES_WRITE = "notes.write";
 
@@ -37,6 +58,13 @@ export const useCreateNote = (orgId: string) =>
   useMutation({
     mutationFn: (text: string) =>
       api.POST("/api/v1/orgs/{org_id}/notes", { params: { path: { org_id: orgId } }, body: { body: text } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: notesQuery(orgId).queryKey }),
+  });
+
+export const useDeleteNote = (orgId: string) =>
+  useMutation({
+    mutationFn: (id: string) =>
+      api.DELETE("/api/v1/orgs/{org_id}/notes/{id}", { params: { path: { org_id: orgId, id } } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: notesQuery(orgId).queryKey }),
   });
 ```
@@ -53,7 +81,9 @@ Create `src/app/features/<module>/<Module>Page.tsx`. Build it from `src/core/ui`
 
 - `useOrg()` returns the active organization and `can(permission)`. Hide what the member cannot do; the backend still decides.
 - `useSuspenseQuery(notesQuery(org.id))` reads data that the route loader already fetched, so the page never shows a spinner.
-- Forms are native: `<Form onSubmit>`, `new FormData(event.currentTarget)` and `field(form, "name")`.
+- Forms are native: `<Form onSubmit>` from `react-aria-components`, `new FormData(event.currentTarget)` and `field(form, "name")`.
+- Give each list an `aria-label` (users of assistive technology and the end-to-end tests find it by that name).
+- Use `ConfirmButton` for actions that destroy something hard to recreate (members, keys, organizations). Removing an item the user just wrote can be a plain `Button`.
 - `<ProblemAlert error={mutation.error} />` under each form shows the right message for every problem type.
 - Text comes from `m.*` only.
 
@@ -64,6 +94,11 @@ See `src/app/features/notes/NotesPage.tsx` for the complete page (about 60 lines
 Create `src/routes/_authenticated/o/$orgId/(app)/<module>.tsx`:
 
 ```ts
+import { createFileRoute } from "@tanstack/react-router";
+import { NotesPage } from "#src/app/features/notes/NotesPage.tsx";
+import { NOTES_READ, notesQuery } from "#src/app/features/notes/queries.ts";
+import { requirePermission } from "#src/features/orgs/permissions.ts";
+
 export const Route = createFileRoute("/_authenticated/o/$orgId/(app)/notes")({
   beforeLoad: ({ context, params }) => requirePermission(context.queryClient, params.orgId, NOTES_READ),
   loader: ({ context, params }) => context.queryClient.ensureQueryData(notesQuery(params.orgId)),
@@ -92,7 +127,7 @@ events: { "notes.created": "product_event_note_created", "notes.deleted": "produ
 
 ## 6. Messages
 
-Add every key to `src/app/messages/en.ts`, then to `src/app/messages/es.ts`. Product keys start with `product_`. A key missing from any locale is a TypeScript error, so `pnpm check` tells you what is left.
+Add every key to `src/app/messages/en.ts`, then to `src/app/messages/es.ts`. Product keys start with `product_`. For notes that is the navigation label, the page title, the form label and button, the empty state, one label per permission and one per audit event. A key missing from any locale is a TypeScript error, so `pnpm check` tells you what is left.
 
 ## 7. Paid features and consent
 
