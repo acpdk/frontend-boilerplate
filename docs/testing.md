@@ -21,7 +21,7 @@ BILLING_PLANS_FILE=<frontend>/e2e/plans.toml
 PADDLE_WEBHOOK_SECRET=pdl_ntfset_e2e
 ```
 
-plus the usual database and key variables from the backend README, with the JSON log written to a file. The Turnstile secret is Cloudflare's always-passing test key. The example `notes` screen needs the backend's `_template` module registered in its `app/src/lib.rs`.
+plus the usual database and key variables from the backend README, with the JSON log written to a file. The Turnstile secret is Cloudflare's always-passing test key.
 
 ## Running
 

@@ -14,10 +14,10 @@ git merge upstream/main
 |---|---|---|
 | `src/app/` | Product | Only the first release ships an example |
 | `src/routes/**/(app)/` | Product | Same |
-| `e2e/notes.spec.ts`, `e2e/plans.toml` | Product (example) | Same |
+| `e2e/plans.toml` | Product (example plans for tests) | Same |
 | `src/core/`, `src/features/`, `src/routes/**/(core)/`, `worker/` | Upstream | Yes |
 | `public/_headers`, `wrangler.json`, `.github/` | Upstream, with product values | Yes; resolve hostnames and third-party hosts by hand |
-| `openapi.json`, `openapi.lock` | Product (from its backend) | Yes; always take your backend's version |
+| `openapi.json`, `openapi.lock` | Product (from its backend repository) | Yes; always take your backend's version |
 
 Keep product changes out of upstream-owned paths. If you need something there, propose it upstream instead, so the next merge does not conflict.
 

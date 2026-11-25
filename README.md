@@ -2,7 +2,7 @@
 
 React single-page application for [`backend-boilerplate`](https://github.com/acpdk/backend-boilerplate), served by a Cloudflare Worker with static assets. The Worker also proxies `/api/*` to the backend, so the browser talks to one origin and the session cookie never leaves it. Design and roadmap: [PLAN.md](PLAN.md).
 
-It ships every user-facing flow of the backend: sign-up and sign-in (password, magic link, passkeys, OIDC), two-step verification, account security, organizations with roles, invitations, API keys and audit log, Paddle billing with feature gating, and privacy (consents with GPC, exports, account deletion). `notes` is an example product screen to copy.
+It ships every user-facing flow of the backend: sign-up and sign-in (password, magic link, passkeys, OIDC), two-step verification, account security, organizations with roles, invitations, API keys and audit log, Paddle billing with feature gating, and privacy (consents with GPC, exports, account deletion). [docs/adding-a-screen.md](docs/adding-a-screen.md) walks through adding a screen for a new backend module.
 
 ## Layout
 

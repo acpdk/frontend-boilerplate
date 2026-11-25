@@ -1,8 +1,8 @@
 # Adding a screen for a backend module
 
-This guide adds a product screen for a module the backend exposes. The worked example is `notes`, the frontend counterpart of the backend's `modules/_template`. Every file named here exists in the repository, so you can read the finished version next to each step.
+This guide adds a product screen for a module your product's backend exposes. The worked example is `notes`, the frontend counterpart of the backend boilerplate's `modules/_template`. The boilerplate does not ship it, because the backend boilerplate does not register that module: registering it is a change your product makes in its own backend repository. All the code you need is in this guide.
 
-Budget: about 30 minutes once the backend routes exist. The guide was checked by rebuilding the notes screen from it alone; the result passed `e2e/notes.spec.ts` on the first run.
+Budget: about 30 minutes once the backend routes exist. The guide was checked by building the notes screen from it alone; the result passed type checks, the size budget and an end-to-end test for both permission levels on the first run.
 
 ## Where things live
 
@@ -19,11 +19,11 @@ Budget: about 30 minutes once the backend routes exist. The guide was checked by
 | `RequireFeature` | `#src/features/billing/RequireFeature.tsx` |
 | `useConsent` | `#src/features/privacy/queries.ts` |
 
-Besides `src/app/features/notes/`, `src/features/orgs/ApiKeysPage.tsx` is a good reference for a list with a create form and per-item actions.
+`src/features/orgs/ApiKeysPage.tsx` is a good reference for a list with a create form and per-item actions, and `src/app/features/home/HomePage.tsx` for a product page inside an organization.
 
 ## 0. Before you start
 
-- The backend registers the module in its `app/src/lib.rs` and regenerates its contract with `cargo run -p server -- openapi > openapi.json`.
+- Your product's backend registers the module (for the template, in its `app/src/lib.rs`) and regenerates its contract with `cargo run -p server -- openapi > openapi.json`. That happens in the backend repository; this repository only consumes the resulting `openapi.json`.
 - `pnpm dev` (or `pnpm build && pnpm preview`) and the backend are running, as described in [testing.md](testing.md).
 - Product code goes in `src/app/` and in `(app)` route folders only. Upstream never edits them, so your changes merge cleanly ([upgrading.md](upgrading.md)).
 
@@ -87,7 +87,68 @@ Create `src/app/features/<module>/<Module>Page.tsx`. Build it from `src/core/ui`
 - `<ProblemAlert error={mutation.error} />` under each form shows the right message for every problem type.
 - Text comes from `m.*` only.
 
-See `src/app/features/notes/NotesPage.tsx` for the complete page (about 60 lines).
+The complete page, `src/app/features/notes/NotesPage.tsx`:
+
+```tsx
+import { useSuspenseQuery } from "@tanstack/react-query";
+import type { FormEvent } from "react";
+import { Form } from "react-aria-components";
+import { formatDateTime } from "#src/core/i18n/format.ts";
+import { m } from "#src/core/i18n/messages.ts";
+import { Button } from "#src/core/ui/Button.tsx";
+import { field } from "#src/core/ui/form.ts";
+import { ProblemAlert } from "#src/core/ui/ProblemAlert.tsx";
+import { TextField } from "#src/core/ui/TextField.tsx";
+import { useOrg } from "#src/features/orgs/permissions.ts";
+import { NOTES_WRITE, notesQuery, useCreateNote, useDeleteNote } from "./queries.ts";
+
+export function NotesPage() {
+  const { org, can } = useOrg();
+  const { data: notes } = useSuspenseQuery(notesQuery(org.id));
+  const create = useCreateNote(org.id);
+  const remove = useDeleteNote(org.id);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    create.mutate(field(new FormData(form), "body"), { onSuccess: () => form.reset() });
+  }
+
+  return (
+    <main className="flex max-w-2xl flex-col gap-6 p-6">
+      <h1 className="text-2xl font-semibold">{m.product_notes_title}</h1>
+      {can(NOTES_WRITE) && (
+        <Form onSubmit={submit} className="flex flex-col gap-4">
+          <TextField label={m.product_notes_new} name="body" maxLength={10_000} isRequired multiline />
+          <ProblemAlert error={create.error} />
+          <div>
+            <Button type="submit" isPending={create.isPending}>
+              {m.product_notes_add}
+            </Button>
+          </div>
+        </Form>
+      )}
+      {notes.length === 0 && <p className="text-muted">{m.product_notes_empty}</p>}
+      <ul aria-label={m.product_notes_title} className="flex flex-col divide-y divide-line">
+        {notes.map((note) => (
+          <li key={note.id} className="flex items-start justify-between gap-4 py-3">
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="whitespace-pre-wrap break-words">{note.body}</p>
+              <span className="text-sm text-muted">{formatDateTime(note.created_at)}</span>
+            </div>
+            {can(NOTES_WRITE) && (
+              <Button variant="secondary" onPress={() => remove.mutate(note.id)}>
+                {m.common_remove}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <ProblemAlert error={remove.error} />
+    </main>
+  );
+}
+```
 
 ## 4. The route
 
@@ -136,7 +197,7 @@ Add every key to `src/app/messages/en.ts`, then to `src/app/messages/es.ts`. Pro
 
 ## 8. Tests
 
-Add `e2e/<module>.spec.ts` with one test that walks the screen as a user with write access and as a member without it. `e2e/notes.spec.ts` shows the pattern: users from `signUp`, organizations and invitations through `page.request`, the UI for everything under test, and a forced request that must answer `403`.
+Add `e2e/<module>.spec.ts` with one test that walks the screen as a user with write access and as a member without it. `e2e/orgs.spec.ts` shows the pattern: users from `signUp`, a second browser context for the member, the UI for everything under test, and a forced request that must answer `403`. Setup that other tests already cover can go through `page.request` (`await page.request.post("/api/v1/orgs", { data: { name }, headers: { origin: baseURL } })`).
 
 ## 9. Check and commit
 

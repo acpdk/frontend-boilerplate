@@ -2,11 +2,9 @@
 
 ## 0.6.0
 
-- Example product screen `notes` against the backend `_template` module, with its end-to-end test.
+- Guides: adding a screen for a backend module (with the complete `notes` example), upgrading from upstream, deployment and Cloudflare setup, testing. README points to them.
 - `Product` contract: permission labels, audit event labels, permission-gated navigation items.
 - `TextField` `multiline`.
-- Guides: adding a screen, upgrading from upstream, deployment and Cloudflare setup, testing. README points to them.
-- The contract now includes the backend `_template` module (`openapi.lock` lists it in `app_modules`).
 
 ## 0.5.0
 

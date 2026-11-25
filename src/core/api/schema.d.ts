@@ -719,38 +719,6 @@ export interface paths {
         patch: operations["patch /api/v1/orgs/{org_id}/members/{user_id}"];
         trace?: never;
     };
-    "/api/v1/orgs/{org_id}/notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get /api/v1/orgs/{org_id}/notes"];
-        put?: never;
-        post: operations["post /api/v1/orgs/{org_id}/notes"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/orgs/{org_id}/notes/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["delete /api/v1/orgs/{org_id}/notes/{id}"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/orgs/{org_id}/roles": {
         parameters: {
             query?: never;
@@ -1031,18 +999,6 @@ export interface components {
             role_id: string;
             /** Format: uuid */
             user_id: string;
-        };
-        NewNote: {
-            body: string;
-        };
-        Note: {
-            /** Format: uuid */
-            author_id?: string | null;
-            body: string;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: uuid */
-            id: string;
         };
         OrgDetail: {
             /** Format: date-time */
@@ -2747,97 +2703,6 @@ export interface operations {
         responses: {
             /** @description Success */
             "2XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "get /api/v1/orgs/{org_id}/notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                org_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Note"][];
-                };
-            };
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "post /api/v1/orgs/{org_id}/notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                org_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NewNote"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "delete /api/v1/orgs/{org_id}/notes/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                org_id: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deleted */
-            204: {
                 headers: {
                     [name: string]: unknown;
                 };

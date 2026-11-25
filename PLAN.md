@@ -597,14 +597,12 @@ Status: done locally. Two end-to-end tests run against the real backend and the 
 
 Exit: a new screen for a new backend module is added in under 30 minutes using only the guide.
 
-Status: done locally. The example `notes` screen covers the backend's `_template` module: list, create and delete, `notes.read`/`notes.write` permissions with permission-aware navigation, labels for its permissions in the role editor and for its events in the audit log. Its end-to-end test runs a writer and a read-only member, including a forced `403`. The full suite (9 tests) passed against the production build. Guides live in `docs/`: adding a screen, upgrading, deployment with Cloudflare setup, and testing.
+Status: done locally. Guides live in `docs/`: adding a screen, upgrading, deployment with Cloudflare setup, and testing. The full end-to-end suite (8 tests) passes against the production build and the unmodified backend.
 
-Exit check: an independent agent rebuilt the notes screen in a copy of the repository with the notes files removed, using only `docs/adding-a-screen.md`, the existing code and the spec. `pnpm check` and `pnpm build` passed on the first run and the result passed `e2e/notes.spec.ts`. Its feedback (missing import paths, the source of `Form`, a delete example, when to use `ConfirmButton`) was folded into the guide. Implementation notes:
-- The frontend contract (`openapi.json`) is the backend boilerplate plus the `_template` module registered in the backend's `app/src/lib.rs`, recorded in `openapi.lock` (`app_modules`). That is the state a product starts from.
-- `Product` gained `permissions`, `events` and per-item `permission` on navigation.
+Exit check: an independent agent built the example `notes` screen (the frontend counterpart of the backend's `modules/_template`) using only `docs/adding-a-screen.md`, the existing code and an acceptance spec. Type checks and the size budget passed on the first run, and the result passed an end-to-end test for a writer and a read-only member. Its feedback (import paths, the source of `Form`, a delete example, when to use `ConfirmButton`) was folded into the guide, which now contains the complete page. Implementation notes:
+- The frontend never changes the backend repository. `openapi.json` is always the contract the backend publishes; a product that adds a backend module regenerates it in its own backend repository and copies it here. The boilerplate therefore does not ship the `notes` screen, since the backend boilerplate does not register `_template`; the guide carries its code instead.
+- `Product` gained `permissions`, `events` and per-item `permission` on navigation, so product modules label their permissions and audit events and hide navigation the member cannot use.
 - `TextField` gained `multiline`.
-
----
 
 ## 13. Decisions
 
