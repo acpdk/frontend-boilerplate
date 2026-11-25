@@ -1,8 +1,8 @@
 # Frontend Boilerplate — Implementation Plan
 
-Web frontend foundation for subscription SaaS products built on [`backend-boilerplate`](https://github.com/acpdk/backend-boilerplate). Static SPA on Cloudflare Workers with static assets, with a Worker that proxies `/api/*` to the backend through Cloudflare Tunnel, so the browser only ever talks to one origin.
+Web frontend foundation for subscription SaaS products built on [`backend-boilerplate`](https://github.com/acpdk/backend-boilerplate). A React single-page application served as static assets by a Cloudflare Worker, which also proxies `/api/*` to the backend through Cloudflare Tunnel. The browser talks to one origin only.
 
-Status: design proposal. Research pass: 2026-11-25, against backend commit `1e1c157`.
+Status: design approved for implementation. Research pass: 2026-11-25, against backend commit `1e1c157`.
 
 ---
 
@@ -10,480 +10,550 @@ Status: design proposal. Research pass: 2026-11-25, against backend commit `1e1c
 
 | Goal | Definition of done |
 |---|---|
-| Reusable base | A new product adds screens under `src/app/` without editing core code |
-| Upgradable | Core updates arrive via `git merge upstream`; API contract changes surface as TypeScript errors |
-| Covers the backend | Every user-facing backend flow has a screen: auth, MFA, passkeys, OIDC, orgs, RBAC, invitations, API keys, billing, privacy, audit |
-| Secure by default | Strict CSP, no tokens in JS, no third-party scripts beyond Paddle and Turnstile, fail-closed proxy |
-| Privacy compliant | GPC forwarded, consent UI backed by `/privacy/consents`, no analytics without consent |
-| Fast | Initial JS ≤ 150 KB gzip, LCP < 1.5 s on 4G for the sign-in page, API proxy overhead < 5 ms at the edge |
-| Minimal | Smallest dependency set that meets the goals above |
+| Reusable base | A new product adds screens in `src/app/` and `src/routes/(app)/` without editing core code |
+| Upgradable | Core updates arrive via `git merge upstream`; backend contract changes surface as TypeScript errors |
+| Complete | Every user-facing backend flow has a screen: sign-in methods, MFA, passkeys, organizations, roles, invitations, API keys, billing, privacy, audit |
+| Secure by default | No credentials in JavaScript, strict CSP, fail-closed proxy, no third-party scripts outside billing and challenge screens |
+| Privacy compliant | GPC forwarded, consent UI backed by the backend, no analytics or external fonts by default |
+| Fast | Initial JS ≤ 150 KB gzip; sign-in LCP < 1.5 s on 4G; static assets never invoke the Worker |
+| Minimal | Smallest dependency set and code surface that meets the goals above |
 
-Non-goals: SSR, a custom design system, GraphQL, client-side state libraries beyond the query cache, an admin UI for the platform `superadmin`.
+Non-goals: server-side rendering, React Server Components, a public marketing site (see §14), a custom component library, global client state stores, GraphQL.
 
 ---
 
-## 2. What the backend dictates
+## 2. Code Principles
 
-Findings from reading `backend-boilerplate` that constrain the frontend:
+These rules apply to every line in the repository. They mirror the backend.
 
-| Backend fact | Source | Frontend consequence |
+1. English only: identifiers, UI message keys, docs, commit messages. User-facing text lives in message catalogs, never in components.
+2. No comments in code. Names, types and small functions carry the meaning. Rationale lives in this plan and in commit messages.
+3. Minimal code: no abstraction without two real uses or an external boundary (API, Paddle, Turnstile, WebAuthn). No wrappers around libraries that only rename them.
+4. Generate instead of write: API types, the route tree and message functions are generated. Hand-written code covers only behavior.
+5. Parse at the boundary: data enters through the typed API client, URL search schemas or form submission, and is trusted afterwards.
+6. Fail closed: an unknown session state is signed out, an unknown permission is denied, an unknown proxy path is refused.
+7. One way to do each thing: one API client, one error type, one way to fetch (`queryOptions`), one way to mutate (`useMutation`), one form pattern.
+8. Server is the source of truth: the client keeps no copy of server data outside the query cache, and never decides authorization on its own.
+9. Small files that read top-down. One exported component per file. No barrel `index.ts` files except the product entry point.
+10. Strict tooling: TypeScript `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`; Biome recommended rules plus `noExplicitAny`, `noNonNullAssertion`, `noConsole`, `noDefaultExport` (except where a tool requires it); CI treats warnings as errors.
+
+### 2.1 Naming
+
+| Thing | Convention | Example |
 |---|---|---|
-| All routes under `/api/v1`, OpenAPI 3.1 committed as `openapi.json` | `crates/kernel/src/http.rs`, README | Typed client generated with `openapi-typescript` (CI already pins `7.13.0`) |
-| Auth is the `__Host-session` cookie (`Secure; HttpOnly; SameSite=Lax; Path=/`), no JWT | `modules/identity/src/cookies.rs` | Frontend never sees a token. Same origin is mandatory: `__Host-` cookies cannot be set cross-site |
-| CSRF guard: unsafe methods with cookies need `Sec-Fetch-Site: same-origin` or `Origin == APP_PUBLIC_ORIGIN` | `http.rs::is_cross_site_with_cookies` | Proxy must forward `Origin` and `Sec-Fetch-*` unchanged. `APP_PUBLIC_ORIGIN` must equal the Worker custom domain |
-| Client IP read from `CF-Connecting-IP` only | `http.rs::ClientIp` | Rate limits, lockouts and "new network" alerts depend on it. Proxy target must be in the **same Cloudflare zone** (same-zone Worker subrequests keep the visitor IP; cross-zone ones get a Worker IP) |
-| `origin.example.com` tunnel ingress has `access.required: true` | `deploy/cloudflared/config.yaml` | Proxy adds `CF-Access-Client-Id` / `CF-Access-Client-Secret` (Access service token) from Worker secrets |
-| WebAuthn RP id = host of `APP_PUBLIC_ORIGIN` | `modules/identity/src/service.rs` | Passkeys only work on the production/staging host, never on `*.pages.dev` previews |
-| Email links: `/verify-email`, `/reset-password`, `/magic-link`, `/accept-invitation`, token in `#token=` | `identity/service.rs`, `tenancy/invitations.rs` | Those routes are fixed. Read the fragment, then `history.replaceState` to clear it |
-| OIDC redirect URI `{origin}/auth/callback/{provider}` | `identity/oidc.rs` | Callback route reads `code`/`state` from the query and posts to `/auth/oidc/{provider}/finish` |
-| Privacy notices link to `/settings/privacy` | `privacy/lib.rs` | Fixed route |
-| Errors are RFC 9457 with stable `type` URIs | `kernel/src/error.rs` | One central problem handler (§5.4) |
-| Turnstile adaptive, via `x-turnstile-token` header | README | Widget loaded lazily, only after `challenge-required` |
-| Paddle.js checkout with `customData` from `GET /orgs/{id}/billing` | `billing/routes.rs` | Pass `checkout.custom_data` unchanged; never build it client-side |
-| Locales `en`, `es`; `PATCH /me` sets locale | PLAN phase 3 | Same two locales at launch, kept in sync with the account |
-| `Sec-GPC: 1` honored server-side | `http.rs::Gpc` | Proxy forwards it; UI shows GPC state on the consent screen |
-| API responses send `Cache-Control: no-store` and `CSP: default-src 'none'` | `http.rs::router` | Proxy must not cache `/api/*`; page CSP lives in `_headers`, not in the API |
-
-### 2.1 Gaps to close in the backend
-
-These were found during analysis. They go to the backend as small PRs, not workarounds in the frontend:
-
-1. **Untyped success bodies.** 45 of 70 operations declare `200` without a schema (for example `login`, `verify-email`, `oidc start`, passkey ceremonies return ad-hoc `json!`). Add `utoipa` response bodies so the generated client is typed end to end. Until then, `src/core/api/manual.ts` holds hand-written types, each with a `TODO(backend)` tag and removed when the schema lands.
-2. **`Overview.checkout` is `{}`.** Give it a schema (`custom_data`, `customer_id`).
-3. **Aggregated `/me`.** PLAN §9.5 promises user, org, role and entitlements in one call. Today `Me` holds only user fields, so the shell needs `/me` + `/orgs` + `/orgs/{id}/billing`. The frontend ships with three parallel queries and switches to one when the endpoint exists.
-4. **SSE `/api/v1/events`.** Promised in PLAN §9.5, not implemented. The frontend polls billing after checkout (§6.5) until it lands.
-5. **Proxy shared secret.** PLAN §8.3 mentions a shared header secret in addition to the Access service token; only the Access token is enforced (at the tunnel). That is enough. Update the backend PLAN so the two documents agree.
-6. **Staging origin.** Needed for preview deploys (§7.3): a second `APP_PUBLIC_ORIGIN` deployment, for example `staging.example.com`.
-7. **Webhook ingress.** `deploy/cloudflared/config.yaml` has no hostname for Paddle and Resend: `origin.` requires Access and providers cannot pass it. Add `hooks.example.com` routed only to `/api/v1/webhooks/*` (WAF rule or a path-restricted ingress), since the frontend proxy refuses webhooks (§6).
+| Component file and export | PascalCase | `PasskeyList.tsx` → `PasskeyList` |
+| Other modules | kebab-case | `problem.ts`, `org-context.ts` |
+| Query options | `<resource>Query` | `membersQuery(orgId)` |
+| Mutations hooks | `use<Verb><Resource>` | `useRevokeSession()` |
+| Message keys | `<feature>_<screen>_<text>` | `auth_signin_title` |
+| Routes | URL segments in kebab-case | `/o/$orgId/settings/api-keys` |
 
 ---
 
-## 3. Technology stack
+## 3. What the Backend Dictates
 
-Versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. Only releases older than two weeks are adopted, the same rule the backend uses.
-
-| Concern | Choice | Why |
-|---|---|---|
-| Language | TypeScript, `strict` + `noUncheckedIndexedAccess` | Contract errors at compile time |
-| Build | Vite + `@cloudflare/vite-plugin` | Static output plus the Worker in one build; `vite dev` runs the Worker in workerd, so local dev matches production |
-| UI | React 19, client-only (no Server Components, no Next.js) | See §3.2 |
-| Routing | TanStack Router (file based) | Type-safe params and search, route loaders, code splitting per route |
-| Server state | TanStack Query | Cache, retries, invalidation; no Redux/Zustand |
-| API client | `openapi-typescript` + `openapi-fetch` | Types from `openapi.json`, about 6 KB runtime, no codegen of functions |
-| Forms | Native forms + `valibot` schemas | Small bundle; server stays the source of truth for validation |
-| Styling | Tailwind CSS v4 | No runtime, design tokens as CSS variables, dark mode |
-| Accessible primitives | React Aria Components | Dialogs, menus, comboboxes with WCAG 2.2 behavior |
-| i18n | Paraglide JS | Compiled messages, tree-shaken per locale, typed keys (a missing key is a compile error, like the backend's email catalogs) |
-| Passkeys | Native `PublicKeyCredential.parseCreationOptionsFromJSON` / `parseRequestOptionsFromJSON`, `@simplewebauthn/browser` as fallback | Unwraps `webauthn-rs` `{ publicKey }` options |
-| Billing | `@paddle/paddle-js` | Official loader for Paddle.js v2 |
-| Bot challenge | Cloudflare Turnstile (explicit render) | Required by backend `challenge-required` |
-| Edge proxy | Worker (`src/edge/worker.ts`) with static assets | Same origin, Access service token, no CORS |
-| Unit/component tests | Vitest + Testing Library + MSW | MSW handlers typed from `openapi.json` |
-| E2E | Playwright against the real backend in Docker Compose | Proves cookies, CSRF, passkeys (virtual authenticator) and RLS behavior |
-| Accessibility | `axe-core` in Playwright | WCAG 2.2 AA gate |
-| Lint/format | Biome | One tool, fast |
-| Package manager | pnpm with `minimumReleaseAge` | Supply-chain delay matching the backend policy |
-| Runtime for tooling | Node.js active LTS, pinned in `.nvmrc` and `engines` | No "current" releases in CI or builds |
-| Dependency updates | Renovate with a 14-day minimum release age, grouped weekly PRs | Updates arrive reviewed and delayed, never automatically merged for runtime dependencies |
-| Error reporting | CSP `report-to` + a small `/api/v1/client-errors` endpoint in the backend (no third-party SDK) | Stability visibility without sending personal data to another processor |
-
-Selection rule: only libraries with a stable major (≥ 1.0), active maintenance and a release older than two weeks. Each new runtime dependency needs a justification in the PR, as in the backend. Paraglide JS is the youngest choice here; if its maturity is a concern, Lingui is the drop-in alternative with the same compile-time model.
-
-### 3.1 Hosting: Workers with static assets
-
-Decision: **Workers with static assets**, not Pages. Pages is not being shut down, but Cloudflare steers new projects to Workers and ships new features there, so Workers is the stable choice for a multi-year base. Everything this plan needs is available today:
-
-| Need | Workers feature |
+| Backend fact | Frontend consequence |
 |---|---|
-| SPA fallback | `assets.not_found_handling: "single-page-application"` |
-| Code only on the API | `assets.run_worker_first: ["/api/*"]`; every other path is served from assets without invoking the Worker (free, no CPU) |
-| Security headers | `_headers` file in the assets directory |
-| Secrets | `wrangler secret put` |
-| Previews | `wrangler versions upload` gives a preview URL per version without touching production |
-| Rollback | `wrangler rollback` / gradual deployments between versions |
-| Runtime pinning | `compatibility_date` fixed in `wrangler.jsonc`, bumped deliberately |
+| All routes under `/api/v1`; contract committed as `openapi.json` | Typed client generated with `openapi-typescript` |
+| Session is the `__Host-session` cookie (`Secure; HttpOnly; SameSite=Lax`); no JWT | The frontend never holds a credential. Same origin is mandatory |
+| CSRF guard: unsafe requests with cookies need `Sec-Fetch-Site: same-origin` or `Origin == APP_PUBLIC_ORIGIN` | The proxy forwards `Origin` and `Sec-Fetch-*` unchanged. `APP_PUBLIC_ORIGIN` equals the app domain |
+| Client IP comes only from `CF-Connecting-IP` | The backend origin is in the **same Cloudflare zone** as the app, so Worker subrequests keep the visitor IP |
+| `origin.example.com` requires Cloudflare Access | The proxy adds the Access service token from Worker secrets |
+| WebAuthn RP id is the host of `APP_PUBLIC_ORIGIN` | Passkeys work only on the real app host, never on preview URLs |
+| Email links: `/verify-email`, `/reset-password`, `/magic-link`, `/accept-invitation`, token in `#token=` | Fixed routes. The fragment is read once and removed from the URL |
+| OIDC redirect URI `/auth/callback/{provider}` | Fixed route. `code` and `state` are read once and removed from the URL |
+| Privacy emails link to `/settings/privacy` | Fixed route |
+| Errors are RFC 9457 with stable `type` URIs | One problem handler (§7.3) |
+| Turnstile is adaptive through `x-turnstile-token` | Widget loaded only after `challenge-required` |
+| Paddle checkout uses `checkout.custom_data` from `GET /orgs/{id}/billing` | Passed unchanged to Paddle.js |
+| Locales `en` and `es`; `PATCH /me` sets the locale | Same locales, kept in sync with the account |
 
-Pitfall to test: a path missing from `run_worker_first` falls back to `index.html` instead of reaching the Worker. Only `/api/*` needs the Worker, and an E2E test asserts that an unknown `/api/v1/...` path returns problem JSON from the backend, not `index.html`.
+### 3.1 Backend changes requested
 
-### 3.2 Why React
+Small PRs to the backend, so the frontend needs no workarounds:
 
-Weighed against Vue, Svelte 5 and SolidJS for stability, security and a multi-year life:
-
-| Criterion | React | Vue | Svelte | Solid |
-|---|---|---|---|---|
-| Maturity and governance | Highest; largest user base | High | Medium | Low (meta-framework still moving) |
-| Libraries this plan needs (Paddle, WebAuthn, React Aria, TanStack) | All first-class | Most | Fewer | Fewest |
-| Hiring and long-term maintenance | Largest pool by far | Good | Small | Very small |
-| Performance | Good enough for an authenticated SPA within the 150 KB budget | Good | Best | Best |
-
-Decision: **React 19 as a pure client-side SPA**. The serious React vulnerabilities of recent years (the 2025 Server Components remote code execution) live in server rendering, which this design does not run: the Worker only proxies, and no React code executes on the server. This keeps React's ecosystem and removes its largest attack surface. Vue is the fallback if the team prefers it; the architecture (§4) does not depend on the framework except in `src/core/ui` and routes.
+1. Response schemas for the 45 operations whose success body is untyped (`login`, `verify-email`, OIDC, passkey ceremonies, and others). Until merged, `src/core/api/pending.ts` holds the missing types and shrinks with each backend release.
+2. A schema for `Overview.checkout` (`custom_data`, `customer_id`).
+3. The aggregated `GET /me` promised in backend PLAN §9.5 (user, organizations, role, entitlements), replacing three startup requests with one.
+4. SSE at `/api/v1/events` (backend PLAN §9.5). Until then the billing screen polls after checkout.
+5. A webhook hostname (`hooks.example.com`) in `deploy/cloudflared/config.yaml`, limited to `/api/v1/webhooks/*`. Providers cannot pass Access on `origin.`, and the frontend proxy refuses webhooks.
+6. A staging deployment with `APP_PUBLIC_ORIGIN=https://staging.example.com`.
 
 ---
 
-### 3.3 Astro
+## 4. Technology Stack
 
-Astro (owned by Cloudflare since January 2026, still MIT and multi-host; Astro 6 runs its dev server on workerd and has built-in CSP) was evaluated as the base framework.
+Exact versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. A release is adopted only when it is at least 14 days old, the same rule as the backend.
 
-| Option | Verdict |
+| Concern | Choice |
 |---|---|
-| Astro SSR on Workers for the whole app | Rejected. It puts server code and the session cookie at the edge, adds a second hop (Worker → backend) to every page, and enlarges the attack surface the client-only design avoids |
-| Astro static + React islands for the app | Rejected. The app is one stateful screen tree (session, active org, query cache, step-up retry, Paddle). Islands on separate pages lose that state on every navigation; the workaround is a single `client:only` island, which is a SPA with an extra layer |
-| Astro for public pages (landing, pricing, legal, blog, docs) | **Recommended when a product needs them.** Static output, near-zero JS, good SEO, React components reusable |
+| Language | TypeScript, strict |
+| UI | React 19, client-only |
+| Build | Vite with `@cloudflare/vite-plugin` (the dev server runs the Worker in workerd) |
+| Hosting | Cloudflare Workers with static assets |
+| Routing | TanStack Router, file based, typed params and search |
+| Server state | TanStack Query |
+| API client | `openapi-typescript` (types) + `openapi-fetch` (runtime) |
+| Styling | Tailwind CSS v4, design tokens as CSS variables |
+| Accessible primitives | React Aria Components |
+| i18n | Paraglide JS (compiled, typed message functions) |
+| Passkeys | Native `PublicKeyCredential.parseCreationOptionsFromJSON` / `parseRequestOptionsFromJSON` and `toJSON()` |
+| Billing | `@paddle/paddle-js` |
+| Bot challenge | Turnstile script, explicit render |
+| Lint and format | Biome |
+| Unit and component tests | Vitest, Testing Library, MSW |
+| Worker tests | `@cloudflare/vitest-pool-workers` |
+| End-to-end and accessibility | Playwright with `axe-core`, virtual WebAuthn authenticator |
+| Package manager | pnpm with `minimumReleaseAge` and `onlyBuiltDependencies` |
+| Tool runtime | Node.js active LTS pinned in `.nvmrc` and `engines` |
+| Dependency updates | Renovate, 14-day minimum release age, weekly grouped PRs, no automerge for runtime packages |
 
-Decision: the boilerplate core stays a Vite + React SPA. A product that needs public content adds an optional `site/` Astro project (static output), deployed as its own Worker on `www.example.com`, or merged into the same assets directory with app routes kept by `run_worker_first`. The backend-fixed routes (`/verify-email`, `/auth/callback/*`, …) always belong to the SPA.
+Runtime dependencies are exactly: `react`, `react-dom`, `@tanstack/react-router`, `@tanstack/react-query`, `openapi-fetch`, `react-aria-components`, `@paddle/paddle-js`. Everything else is a dev dependency. A new runtime dependency needs a justification in its PR.
 
-## 4. Architecture
+No form library, no validation library, no date library, no state library, no WebAuthn library: native forms, `FormData`, HTML constraint validation, `Intl` and the WebAuthn JSON APIs cover those needs.
 
-### 4.1 Request flow
+### 4.1 Why these choices
+
+- **Workers with static assets over Pages.** Pages is still supported, but Cloudflare steers new projects to Workers and ships new features there. Workers provides everything needed today: `not_found_handling: "single-page-application"`, `run_worker_first: ["/api/*"]`, `_headers`, secrets, version previews, rollback and a pinned `compatibility_date`.
+- **React as a client-only SPA.** Largest ecosystem and maintenance pool, first-class libraries for every integration this plan needs. Running no React on the server removes the attack surface of server rendering (the 2025 Server Components RCE class does not apply).
+- **No SSR or Astro for the app.** The app is a stateful, authenticated screen tree; server rendering would put the session at the edge and add a hop to every page. Astro is reserved for a future public site (§14).
+
+### 4.2 Browser support
+
+Browsers released in the last 2 years (Chrome, Edge, Firefox, Safari, including iOS). This guarantees the WebAuthn JSON APIs, `Sec-Fetch-*` headers, CSS cascade layers used by Tailwind v4 and `BroadcastChannel`. Older browsers get a static "browser not supported" page instead of a broken app.
+
+---
+
+## 5. Architecture
+
+### 5.1 Request flow
 
 ```
-Browser ──HTTPS──▶ app.example.com (Cloudflare Worker + static assets)
-                     ├─ /*        static assets from the edge (SPA fallback to index.html)
-                     └─ /api/*    Worker proxy (run_worker_first)
-                                    │ + CF-Access-Client-Id/Secret
-                                    │ forwards Cookie, Origin, Sec-Fetch-*, Sec-GPC,
-                                    │ Accept-Language, Content-Type, Idempotency-Key, x-turnstile-token
-                                    ▼
-                           origin.example.com (same zone, Access-protected)
-                                    ▼ Cloudflare Tunnel
-                                  app:8080 (Axum)
+Browser ──HTTPS──▶ app.example.com  (Worker with static assets)
+                     ├─ /*       assets from the edge, SPA fallback to index.html, no Worker invocation
+                     └─ /api/*   Worker proxy
+                                   + Access service token
+                                   forwards an allowlist of headers
+                                   ▼
+                          origin.example.com  (same zone, Cloudflare Access)
+                                   ▼  Cloudflare Tunnel
+                                 backend app:8080
 ```
 
-### 4.2 Repository layout
+### 5.2 Repository layout
 
 ```
 .
 ├── PLAN.md
-├── package.json, pnpm-lock.yaml, tsconfig.json, biome.json, vite.config.ts
-├── wrangler.jsonc               assets dir, SPA fallback, run_worker_first, compatibility_date
-├── openapi.json                 pinned copy of the backend contract (see §8.2)
+├── README.md
+├── CHANGELOG.md
+├── package.json
+├── pnpm-lock.yaml
+├── tsconfig.json
+├── biome.json
+├── vite.config.ts
+├── wrangler.jsonc
+├── playwright.config.ts
+├── renovate.json
+├── openapi.json                  backend contract, pinned to a backend tag
+├── openapi.lock                  backend tag and SHA-256 of openapi.json
+├── messages/
+│   ├── en.json
+│   └── es.json
 ├── public/
-│   ├── _headers                 CSP, security headers, cache rules for assets
+│   ├── _headers
 │   └── .well-known/security.txt
+├── worker/
+│   ├── index.ts                  fetch handler
+│   ├── proxy.ts
+│   └── proxy.test.ts
 ├── src/
-│   ├── edge/                    worker.ts + proxy (runs on Cloudflare, no DOM)
-│   ├── core/                    upstream-owned
-│   │   ├── api/                 generated types, client, problem handling, manual.ts
-│   │   ├── auth/                session query, guards, MFA, step-up, passkeys, OIDC
-│   │   ├── org/                 active org context, permission checks, switcher
-│   │   ├── billing/             Paddle loader, entitlements, upgrade dialog
-│   │   ├── privacy/             consent banner, GPC, exports, erasure
-│   │   ├── i18n/                Paraglide messages (en, es), locale sync
-│   │   ├── ui/                  components on React Aria + Tailwind tokens
-│   │   └── routes/              auth, settings, org admin screens
-│   ├── app/                     product code. Upstream never touches it
-│   │   ├── routes/              product screens, merged into the route tree
-│   │   ├── nav.ts               product navigation entries
-│   │   └── theme.css            brand tokens
-│   └── main.tsx
-├── e2e/                         Playwright specs + compose override for the backend
+│   ├── main.tsx
+│   ├── router.tsx
+│   ├── styles.css
+│   ├── core/                     upstream-owned building blocks
+│   │   ├── api/                  client.ts, problem.ts, schema.d.ts (generated), pending.ts
+│   │   ├── session/              session query, guards, step-up, sign-out across tabs
+│   │   ├── org/                  active organization, permission checks
+│   │   ├── billing/              entitlements, Paddle loader, upgrade dialog
+│   │   ├── challenge/            Turnstile
+│   │   ├── passkeys/             WebAuthn ceremonies
+│   │   ├── i18n/                 locale detection and sync
+│   │   └── ui/                   Button, Field, Dialog, Table, Toast, Layout
+│   ├── features/                 upstream-owned screens, one folder per backend module
+│   │   ├── auth/
+│   │   ├── account/
+│   │   ├── orgs/
+│   │   ├── billing/
+│   │   └── privacy/
+│   ├── routes/
+│   │   ├── __root.tsx
+│   │   ├── (core)/               upstream-owned route files, thin, render features
+│   │   └── (app)/                product-owned route files
+│   └── app/                      product-owned code
+│       ├── product.ts            name, navigation, required features
+│       ├── features/
+│       └── theme.css
+├── e2e/
+│   ├── compose.yaml              backend image + PostgreSQL for tests
+│   └── *.spec.ts
 └── .github/workflows/
+    ├── ci.yml
+    └── deploy.yml
 ```
 
-### 4.3 Extension contract
+### 5.3 Feature folders
 
-Like the backend `Module` trait, the product side has one small, typed entry point in `src/app/index.ts`:
+Each feature folder reads top-down and contains only what it needs:
+
+```
+features/orgs/
+├── queries.ts        queryOptions and mutation hooks for this backend module
+├── MembersPage.tsx
+├── InviteDialog.tsx
+└── RoleSelect.tsx
+```
+
+Route files only bind a URL to a feature component and its loader:
+
+```tsx
+export const Route = createFileRoute("/(core)/o/$orgId/settings/members")({
+  loader: ({ context, params }) => context.queryClient.ensureQueryData(membersQuery(params.orgId)),
+  component: MembersPage,
+});
+```
+
+Queries are plain functions over the generated client:
+
+```ts
+export const membersQuery = (orgId: string) =>
+  queryOptions({
+    queryKey: ["orgs", orgId, "members"],
+    queryFn: () => api.GET("/api/v1/orgs/{org_id}/members", { params: { path: { org_id: orgId } } }).then(unwrap),
+  });
+```
+
+### 5.4 Product contract
+
+The only extension point, deliberately small, like the backend `Module` trait:
 
 ```ts
 export const product: Product = {
   name: "Example",
-  nav: [{ to: "/notes", label: m.nav_notes, permission: "notes.read" }],
-  routes: notesRoutes,
-  features: { requires: ["exports"] },
+  navigation: [{ to: "/o/$orgId/notes", label: m.notes_nav, permission: "notes.read" }],
+  requiredFeatures: ["notes"],
 };
 ```
 
-`core` reads it to build navigation, the route tree and the plan gates. Every field except `name` is optional.
+`core` reads it to build the navigation and plan gates. Product routes live in `src/routes/(app)/`, product code in `src/app/`, product messages under keys prefixed with the product name.
 
-### 4.4 Upgrade model
+### 5.5 Upgrade model
 
-- This repository is the `upstream` remote of product repositories, as with the backend.
-- Product code lives only in `src/app/`, `public/brand/` and `src/app/i18n/`. Upstream never edits those paths.
-- `openapi.json` is pinned to a backend tag. Upgrading the backend means replacing the file, running `pnpm api:gen`, and fixing the type errors.
+- This repository is the `upstream` remote of product repositories.
+- Upstream never edits `src/app/`, `src/routes/(app)/`, `src/app/theme.css` or product message keys, so merges do not conflict.
+- `openapi.json` follows a backend tag. Upgrading the backend means replacing it, running `pnpm api`, and fixing type errors.
 - `CHANGELOG.md` lists breaking changes to `core` exports with a migration note.
 
 ---
 
-## 5. Core features
+## 6. Edge Worker
 
-### 5.1 Session and shell
+### 6.1 Configuration
 
-- `GET /api/v1/me` is the session probe. `401 /problems/unauthenticated` → redirect to `/sign-in?next=...` (only same-origin relative `next` values are accepted).
-- The active organization is chosen from `GET /orgs`; the personal org is the default. The id is kept in the URL (`/o/{orgId}/...`), so links can be shared and tabs stay independent.
-- Permissions come from the member's role. The UI hides actions the role lacks, while the backend stays the authority (`403` still handled).
-- Logout: `POST /auth/logout`, then `queryClient.clear()` and a `BroadcastChannel` message so other tabs sign out too.
+```jsonc
+{
+  "name": "frontend",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "dist/client",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "routes": [{ "pattern": "app.example.com", "custom_domain": true }],
+  "vars": { "ORIGIN_URL": "https://origin.example.com" }
+}
+```
 
-### 5.2 Authentication screens
+Secrets: `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`.
 
-| Route | Backend calls | Notes |
-|---|---|---|
-| `/sign-in` | `GET /auth/providers`, `POST /auth/login`, passkey `login/{start,finish}`, `POST /auth/magic-link` | Passkey first (conditional UI with `mediation: "conditional"`), then password, magic link, OIDC buttons |
-| `/sign-up` | `POST /auth/signup` | Locale sent from the UI language. Password rules shown from NIST: ≥ 15 chars, no composition rules |
-| `/verify-email` | `POST /auth/verify-email` | If `password_required: true`, ask for a new password (cross-browser confirmation) |
-| `/magic-link` | `POST /auth/magic-link/verify` | Works only in the browser that requested it (`__Host-magic`); show a clear message otherwise |
-| `/forgot-password`, `/reset-password` | `POST /auth/password/{forgot,reset}` | Uniform success message (no enumeration) |
-| `/auth/callback/:provider` | `POST /auth/oidc/{provider}/finish` | `code`, `state` from the query; strip them from the URL right away |
-| `/mfa` | `POST /auth/mfa/totp`, `/auth/mfa/recovery`, passkey as second factor | Reached when a login answers `mfa_required: true` or any call returns `mfa-required` |
-| `/accept-invitation` | `POST /invitations/accept` | Sign-in or sign-up first if needed, keeping the token in `sessionStorage` only until accepted |
+### 6.2 Proxy
 
-### 5.3 Settings
+The whole proxy is one small file:
 
-- **Profile:** name, locale (`PATCH /me`).
-- **Security:** change password, TOTP setup with QR + confirm, recovery codes (shown once, with download), passkeys list/add/remove, linked OIDC accounts, active sessions with revoke one/others, security log (`/me/security-log`).
-- **Privacy** (`/settings/privacy`): consents per purpose with GPC state, data export requests and downloads, erasure schedule/cancel with the 14-day grace period shown.
+```ts
+const requestHeaders = [
+  "accept", "accept-language", "content-type", "cookie", "idempotency-key", "if-none-match",
+  "origin", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "sec-gpc", "user-agent", "x-turnstile-token",
+];
 
-### 5.4 Problem handling
+const responseHeaders = [
+  "cache-control", "content-type", "etag", "ratelimit", "ratelimit-policy", "retry-after", "x-request-id",
+];
 
-One `ProblemError` class built from `application/problem+json`, and a central handler in the query client:
+export async function proxy(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  if (!url.pathname.startsWith("/api/v1/") || url.pathname.startsWith("/api/v1/webhooks/")) {
+    return problem(404, "not-found", "Not found");
+  }
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+    return problem(413, "payload-too-large", "Payload too large");
+  }
+  const headers = pick(request.headers, requestHeaders);
+  headers.set("cf-access-client-id", env.CF_ACCESS_CLIENT_ID);
+  headers.set("cf-access-client-secret", env.CF_ACCESS_CLIENT_SECRET);
+  try {
+    const response = await fetch(new URL(url.pathname + url.search, env.ORIGIN_URL), {
+      method: request.method,
+      headers,
+      body: request.body,
+      redirect: "manual",
+    });
+    const returned = pick(response.headers, responseHeaders);
+    for (const cookie of response.headers.getSetCookie()) returned.append("set-cookie", cookie);
+    return new Response(response.body, { status: response.status, headers: returned });
+  } catch {
+    return problem(502, "unavailable", "Service unavailable");
+  }
+}
+```
+
+Rules it enforces:
+
+1. Fixed target from config; the request never chooses the host.
+2. Allowlist in both directions. `authorization` and incoming `cf-access-*` are never forwarded; API-key clients use `api.example.com`.
+3. Webhooks and paths outside `/api/v1/` are refused.
+4. `CF-Connecting-IP` is left to Cloudflare. The deploy job fails if `ORIGIN_URL` is not in the zone of the app domain.
+5. No caching. Backend responses are `no-store`.
+6. Every proxy error is RFC 9457, so the client has one error path.
+
+---
+
+## 7. Client Core
+
+### 7.1 Startup and session
+
+- `main.tsx` starts `GET /me` and `GET /orgs` before React renders.
+- `401` → `/sign-in?next=<path>`. `next` accepts relative same-origin paths only.
+- The active organization lives in the URL (`/o/$orgId/...`). The personal organization is the default.
+- Sign-out calls `POST /auth/logout`, clears the query cache and notifies other tabs through `BroadcastChannel`.
+
+### 7.2 Routes
+
+| Area | Routes |
+|---|---|
+| Public auth | `/sign-in`, `/sign-up`, `/forgot-password`, `/reset-password`, `/verify-email`, `/magic-link`, `/auth/callback/$provider`, `/mfa`, `/accept-invitation` |
+| Account | `/settings/profile`, `/settings/security`, `/settings/privacy` |
+| Organization | `/o/$orgId` (product home), `/o/$orgId/settings/{general,members,roles,invitations,api-keys,billing,audit-log,data}` |
+
+Sign-in offers passkeys first (conditional mediation), then password, magic link and the OIDC providers from `GET /auth/providers`.
+
+### 7.3 Problem handling
+
+One `Problem` error built from `application/problem+json`, handled once in the query client:
 
 | Problem type | Behavior |
 |---|---|
-| `/problems/unauthenticated` | Clear cache, go to `/sign-in?next=` |
-| `/problems/mfa-required` | Go to `/mfa`, then resume |
-| `/problems/step-up-required` | Re-authentication dialog (`POST /auth/reauthenticate` with password, passkey or TOTP), then **retry the original request once** |
-| `/problems/challenge-required` | Lazy-load Turnstile, render the widget, retry once with `x-turnstile-token` |
-| `/problems/device-bound-required` | Explain that an admin must sign in with a hardware security key |
-| `/problems/upgrade-required` | Upgrade dialog with plans from `GET /billing/plans` |
-| `/problems/rate-limited`, `/problems/unavailable` | Respect `Retry-After`; queries back off automatically, mutations show a toast |
-| `/problems/invalid-request`, `/problems/conflict` | Show `detail` next to the form |
-| anything else | Generic error with the `x-request-id` for support |
+| `unauthenticated` | Clear cache, go to `/sign-in?next=` |
+| `mfa-required` | Go to `/mfa`, then return |
+| `step-up-required` | Re-authentication dialog, then retry the request once |
+| `challenge-required` | Render Turnstile, then retry once with `x-turnstile-token` |
+| `device-bound-required` | Explain that a hardware security key is required |
+| `upgrade-required` | Upgrade dialog with `GET /billing/plans` |
+| `rate-limited`, `unavailable` | Honor `Retry-After` |
+| `invalid-request`, `conflict` | Show `detail` on the form |
+| other | Generic error with `x-request-id` |
 
-Mutations that create resources send an `Idempotency-Key` (UUID per submit), so a retry after step-up or a challenge never duplicates the effect.
+Every create mutation sends an `Idempotency-Key` generated per submit, so retries never duplicate effects.
 
-### 5.5 Organization admin (`/o/{orgId}/settings/...`)
+### 7.4 Forms
 
-General (name, MFA and device-bound requirements), members (role change, remove), roles (custom roles from the permission list), invitations, API keys (secret shown once, copy button, expiry), billing, audit log (cursor pagination), data export (EU Data Act), ownership transfer and deletion (step-up protected, typed confirmation).
+One pattern: a native `<form>` with HTML constraints, `FormData` read in the submit handler, a mutation, and server `detail` shown under the form. Messages come from Paraglide.
 
-### 5.6 Billing
+### 7.5 Billing
 
-1. `GET /orgs/{id}/billing` → entitlements, subscriptions, `checkout.custom_data`, `checkout.customer_id`.
-2. Paddle.js is loaded only on the billing screen, with `PADDLE_CLIENT_TOKEN` and `PADDLE_ENVIRONMENT` from build-time env.
-3. `Paddle.Checkout.open({ items, customData: checkout.custom_data, customer: { id } })`. `customData` is passed unchanged: it carries the `checkout_token` that binds the subscription to the org.
-4. On `checkout.completed`, poll `GET /orgs/{id}/billing` (1 s, 2 s, 4 s… up to 30 s) until the webhook has been applied. Replace with SSE once the backend has it.
-5. "Manage subscription" calls `POST /orgs/{id}/billing/portal` and opens the returned URL.
-6. `useEntitlement("exports")` and `<RequireFeature>` gate product UI. The backend `402` stays the authority.
+1. `GET /orgs/{id}/billing` gives entitlements, subscriptions and `checkout`.
+2. Paddle.js loads only on the billing screen.
+3. `Checkout.open` receives `checkout.custom_data` unchanged.
+4. After `checkout.completed`, the overview query is refetched with backoff for up to 30 s, until the webhook is applied.
+5. "Manage subscription" opens the URL from `POST /orgs/{id}/billing/portal`.
+6. `useEntitlement("feature")` and `<RequireFeature>` gate UI; the backend `402` stays the authority.
 
-### 5.7 Internationalization
+### 7.6 Internationalization
 
-- `en` and `es` at launch, matching the backend email catalogs.
-- Signed out: `navigator.languages`. Signed in: `me.locale`, and changing the UI language updates the account.
-- Dates and numbers through `Intl`, with no date library.
-
-### 5.8 Privacy in the client
-
-- No analytics, tracking pixels or third-party fonts by default. Self-hosted fonts.
-- A product that adds analytics must gate it on a consent purpose from `/privacy/consents`; `core/privacy` exposes `useConsent("analytics")`.
-- `navigator.globalPrivacyControl` is shown on the consent screen; the header itself is sent by the browser and forwarded by the proxy.
-- `localStorage` holds only UI preferences (theme, sidebar). Nothing personal.
+- `en` and `es`. Signed out: `navigator.languages`. Signed in: `me.locale`; changing the UI language updates the account.
+- Dates and numbers through `Intl`.
+- A message key missing in any locale fails the build.
 
 ---
 
-## 6. Edge proxy (`src/edge/proxy.ts`)
+## 8. Security
 
-Rules, all fail-closed:
-
-1. Only `/api/*` reaches the Worker (`run_worker_first`); static assets never invoke it.
-2. Target URL: `ORIGIN_URL` (for example `https://origin.example.com`) + original path and query. The host is fixed by config and never taken from the request (no SSRF).
-3. Request headers: copy an **allowlist** (`cookie`, `content-type`, `accept`, `accept-language`, `origin`, `sec-fetch-site`, `sec-fetch-mode`, `sec-fetch-dest`, `sec-gpc`, `idempotency-key`, `if-none-match`, `x-turnstile-token`, `user-agent`). `authorization` is **dropped**: API-key clients use `api.example.com`, never the browser origin. Drop any incoming `cf-access-*`. Add `CF-Access-Client-Id` and `CF-Access-Client-Secret` from Worker secrets.
-4. Leave `CF-Connecting-IP` alone: the origin is in the same zone, so Cloudflare sets it to the visitor IP. A deploy check (§8.3) fails if the origin host is not in the zone of the Worker custom domain.
-5. Response: stream the body; pass `set-cookie` (all values), `content-type`, `cache-control`, `retry-after`, `etag`, `x-request-id`, `ratelimit*`. No caching at the edge.
-6. Webhooks (`/api/v1/webhooks/*`) are **not** proxied from the browser origin: Paddle and Resend should target a dedicated hostname. The proxy answers `404` for them, so a misconfigured provider fails loudly.
-7. Errors reaching the origin become a `502` RFC 9457 problem (`/problems/unavailable`) so the client handler stays uniform.
-8. Body size capped at the backend limit (1 MiB) before forwarding.
-
-Unit tests run the proxy with `@cloudflare/vitest-pool-workers` (workerd), with assertions on header filtering and secrets.
-
----
-
-## 7. Security
-
-### 7.1 Headers (`public/_headers`)
+### 8.1 Headers (`public/_headers`)
 
 ```
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.paddle.com https://challenges.cloudflare.com; frame-src https://*.paddle.com https://challenges.cloudflare.com; connect-src 'self' https://*.paddle.com; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.paddle.com https://challenges.cloudflare.com; frame-src https://*.paddle.com https://challenges.cloudflare.com; connect-src 'self' https://*.paddle.com; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; upgrade-insecure-requests; report-to csp
+  Reporting-Endpoints: csp="/api/v1/client-errors"
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self "https://*.paddle.com"), publickey-credentials-get=(self), publickey-credentials-create=(self)
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Resource-Policy: same-origin
-  Reporting-Endpoints: csp="/api/v1/client-errors"
-  (CSP above also carries `report-to csp`)
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 /index.html
   Cache-Control: no-cache
 ```
 
-The exact Paddle hosts (including sandbox) are confirmed during phase 4 and covered by an E2E test that fails on CSP violations. HSTS with preload is set at Cloudflare, as in the backend plan.
+Paddle hosts (sandbox included) are confirmed in phase 4 by an E2E test that fails on any CSP violation. HSTS with preload is set at Cloudflare. The `client-errors` endpoint is a small backend addition; until it exists, the reporting header is omitted.
 
-### 7.2 Client rules
+### 8.2 Client rules
 
-- No `dangerouslySetInnerHTML`; Trusted Types policy rejects it at runtime.
-- MSW and mock data are excluded from production builds by a build-time flag, and CI fails if the production bundle contains `msw`.
-- Paddle.js and Turnstile cannot use Subresource Integrity (vendor-updated scripts); they load only on the screens that need them, never on sign-in or settings.
-- Tokens from URL fragments and OIDC query parameters are removed with `history.replaceState` before any other code runs, so they never reach analytics, `Referer` or history.
-- Recovery codes and API key secrets live only in component state and are never cached by the query client.
-- `next` redirects accept relative same-origin paths only.
-- Dependencies: pnpm `minimumReleaseAge`, `pnpm audit` in CI, lockfile committed, `--frozen-lockfile`, no install scripts except an allowlist (`onlyBuiltDependencies`).
-- GitHub Actions pinned by SHA, minimal `permissions`, linted with `zizmor`, same as the backend.
+- No `dangerouslySetInnerHTML`; Trusted Types enforces it at runtime.
+- URL fragment tokens and OIDC parameters are removed with `history.replaceState` before anything else runs.
+- Recovery codes and API key secrets live only in component state, never in the query cache.
+- `localStorage` holds UI preferences only.
+- No analytics, pixels or external fonts. A product adding analytics gates it on `useConsent("analytics")`.
+- MSW and mock data are excluded from production builds; CI fails if the production bundle contains them.
 
-### 7.3 Environments and previews
+### 8.3 Supply chain
 
-Cookies (`__Host-`), the CSRF origin check and WebAuthn RP id are all tied to `APP_PUBLIC_ORIGIN`. Therefore:
-
-| Environment | Frontend host | Backend | What works |
-|---|---|---|---|
-| Local | `http://localhost:5173` (Vite proxy) | Docker, `APP_PUBLIC_ORIGIN=http://localhost:5173` | Everything; `localhost` counts as a secure context, so `Secure` cookies and passkeys work in Chromium and Firefox |
-| Preview (`*.pages.dev`) | per-branch | none: MSW mocks built from `openapi.json` | UI review only, with a visible "mock data" banner |
-| Staging | `staging.example.com` | backend with `APP_PUBLIC_ORIGIN=https://staging.example.com`, Paddle sandbox | Full flows |
-| Production | `app.example.com` | production backend | Full flows |
-
-Preview deploys are protected with Cloudflare Access so unreleased UI is not public.
+- `pnpm-lock.yaml` committed, `--frozen-lockfile` everywhere, install scripts blocked except an allowlist.
+- 14-day minimum release age in pnpm and Renovate.
+- `pnpm audit` on every PR and nightly.
+- GitHub Actions pinned by commit SHA, minimal `permissions:`, linted with `zizmor`.
+- Deploy only from CI with a scoped Cloudflare API token stored in a protected GitHub environment.
 
 ---
 
-## 8. Build, CI and deploy
+## 9. Environments
 
-### 8.1 Scripts
+Cookies, the CSRF check and the WebAuthn RP id all depend on `APP_PUBLIC_ORIGIN`.
+
+| Environment | Frontend | Backend | Scope |
+|---|---|---|---|
+| Local | `http://localhost:5173` | Docker, `APP_PUBLIC_ORIGIN=http://localhost:5173` | Full flows |
+| Preview | Worker version preview URL, behind Cloudflare Access | MSW mocks from `openapi.json` | UI review, with a "mock data" banner |
+| Staging | `staging.example.com` | Staging backend, Paddle sandbox | Full flows |
+| Production | `app.example.com` | Production backend | Full flows |
+
+---
+
+## 10. Testing
+
+| Layer | Tooling | Covers |
+|---|---|---|
+| Types and lint | `tsc`, Biome | Contract and code rules |
+| Unit and component | Vitest, Testing Library, MSW | Problem handling, guards, forms, gates |
+| Worker | Vitest in workerd | Header allowlists, refused paths, secrets, error shape |
+| End to end | Playwright against the real backend | Sign-up → verify → sign-in → TOTP → passkey → invite → role change → checkout (Paddle mocked) → export → erasure |
+| Accessibility | axe in every E2E route | WCAG 2.2 AA |
+| Budgets | `size-limit`, Lighthouse CI | 150 KB initial JS, performance ≥ 95 on sign-in |
+
+---
+
+## 11. CI and Deploy
+
+### 11.1 Scripts
 
 | Script | Does |
 |---|---|
-| `pnpm dev` | Vite with `/api` → `http://localhost:8080` (Origin preserved) |
-| `pnpm preview` | `vite preview` of the production build with the Worker in workerd |
-| `pnpm api:gen` | `openapi-typescript openapi.json -o src/core/api/schema.d.ts` |
-| `pnpm check` | Biome, `tsc --noEmit`, Vitest |
-| `pnpm e2e` | Playwright against `e2e/compose.yaml` (backend image + Postgres) |
-| `pnpm build` | Vite build + bundle size budget |
+| `pnpm dev` | Vite with the Worker in workerd, proxying to the local backend |
+| `pnpm api` | Regenerates `src/core/api/schema.d.ts` from `openapi.json` |
+| `pnpm check` | Biome, `tsc`, Vitest |
+| `pnpm e2e` | Playwright with `e2e/compose.yaml` |
+| `pnpm build` | Production build and size budget |
 
-### 8.2 Contract pipeline
+### 11.2 Pipeline
 
-- `openapi.json` is copied from a backend release tag, with the tag recorded in `openapi.lock` (tag + SHA-256).
-- CI regenerates `schema.d.ts` and fails if it differs from the committed file, then type-checks. A breaking backend change shows up as a failing PR in this repo.
-- Optional nightly job: fetch `main` of the backend, regenerate, and open an issue when types break.
+| Stage | Gate |
+|---|---|
+| PR | `check`, contract diff (`pnpm api` must not change files), `e2e`, budgets, `pnpm audit`, `zizmor` |
+| Merge to `main` | `wrangler versions upload`, then deploy to staging |
+| Release tag | Same-zone check, `wrangler deploy` to production |
+| Rollback | `wrangler rollback` to the previous version |
 
-### 8.3 CI gates
+### 11.3 Cloudflare setup
 
-| Gate | Tool | When |
-|---|---|---|
-| Lint, format, types | Biome, `tsc` | PR |
-| Unit, component, proxy | Vitest (jsdom + workerd pool) | PR |
-| Contract | `api:gen` diff | PR |
-| E2E + accessibility | Playwright + axe; virtual WebAuthn authenticator; Paddle mocked | PR |
-| Bundle budget | `size-limit` (≤ 150 KB gzip initial) | PR |
-| Supply chain | `pnpm audit`, `zizmor` | PR + nightly |
-| Lighthouse | `lhci` on the sign-in page, performance ≥ 95 | PR |
-| Zone check | script asserting `ORIGIN_URL` host shares the zone of the custom domain | deploy |
-
-### 8.4 Deploy
-
-- **Deploy from CI** with `wrangler deploy` (not Workers Builds / Git integration), so only builds that passed every gate reach Cloudflare and the API token stays in GitHub environments.
-- Branch `main` → production; tags or a `staging` branch → staging project; PRs → `wrangler versions upload` preview URL with mocks.
-- Worker secrets: `ORIGIN_URL`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`. Public build vars: `VITE_PADDLE_CLIENT_TOKEN`, `VITE_PADDLE_ENVIRONMENT`, `VITE_TURNSTILE_SITE_KEY`, `VITE_PRODUCT_NAME`.
-- Rollback: `wrangler rollback` to the previous version; the backend contract is versioned so an older frontend keeps working within `/api/v1`.
-
-### 8.5 Cloudflare setup checklist
-
-1. Worker with custom domain `app.example.com` (same zone as `origin.example.com`).
-2. Access service token for the proxy, added to the `origin.example.com` Access application policy.
+1. Worker custom domain `app.example.com`, in the same zone as `origin.example.com`.
+2. Access service token for the Worker, allowed by the `origin.` Access policy.
 3. Backend `APP_PUBLIC_ORIGIN=https://app.example.com`.
-4. Paddle and Resend webhooks pointed at a webhook hostname routed by the tunnel (not through the frontend Worker).
+4. Paddle and Resend webhooks on `hooks.example.com` (§3.1).
 5. Google OAuth redirect URI `https://app.example.com/auth/callback/google`.
-6. Turnstile widget for `app.example.com` (and staging).
-7. WAF and rate limiting rules on `app.example.com/api/*`, as the backend plan expects at the edge.
+6. Turnstile widget for the app and staging hosts.
+7. WAF and rate limiting rules on `/api/*` as the first layer.
 
 ---
 
-## 9. Performance
-
-- Route-level code splitting; Paddle.js and Turnstile load only when needed.
-- `/me` and `/orgs` start in parallel from `main.tsx`, before React renders.
-- `<link rel="modulepreload">` for the sign-in chunk; fonts self-hosted, `font-display: swap`, subsetted.
-- Query defaults: `staleTime` 30 s for lists, `refetchOnWindowFocus` for session and billing only.
-- Keyset pagination with `next_cursor` everywhere (the backend forbids `OFFSET`).
-- No proxy caching: authenticated API responses are `no-store` by design.
-
----
-
-## 10. Accessibility and UX
-
-- WCAG 2.2 AA: focus management on route change, visible focus, `aria-live` for form errors, reduced-motion support.
-- Every screen is usable with keyboard only; Playwright runs axe on every route.
-- Light and dark theme from tokens; product brand in `src/app/theme.css`.
-
----
-
-## 11. Delivery phases
+## 12. Delivery Phases
 
 Each phase ends with green CI and a tagged release.
 
 ### Phase 1 — Foundation
-- Vite + React + TS strict, Biome, Tailwind tokens, React Aria base components
-- TanStack Router + Query, problem handling, `openapi-fetch` client, `api:gen`, `manual.ts`
-- Worker proxy + `wrangler.jsonc` + `_headers`, workerd tests
-- Local dev against the backend in Docker; CI with all PR gates; Direct Upload deploy
+- Scaffold, strict tooling, Renovate, CI and deploy workflows
+- Worker proxy with tests, `wrangler.jsonc`, `_headers`
+- API client, problem handling, router, query client, i18n, base UI and layout
+- Local development against the backend in Docker
 
-Exit: on staging, `GET /api/v1/me` through the Worker proxy returns `401` problem JSON, and the backend logs show the visitor IP.
+Exit: on staging, `GET /api/v1/me` through the Worker returns a `401` problem, and the backend sees the visitor IP.
 
-### Phase 2 — Authentication
-- Sign-up, verify email, sign-in (password, magic link), forgot/reset, logout across tabs
-- MFA (TOTP, recovery codes), step-up dialog with automatic retry, Turnstile challenge
-- Passkeys (registration, sign-in, conditional UI), OIDC start/callback/link/unlink
-- Sessions and security log screens; i18n en/es with locale sync
+### Phase 2 — Authentication and account
+- Sign-up, email verification, sign-in with password, magic link, passkeys and OIDC
+- MFA, step-up retry, Turnstile challenge, sign-out across tabs
+- Profile, security settings (password, TOTP, recovery codes, passkeys, linked accounts, sessions, security log)
 
-Exit: Playwright covers signup → verify → login → TOTP → passkey login → revoke session, against the real backend.
+Exit: E2E covers sign-up → verify → sign-in → TOTP → passkey sign-in → session revoke against the real backend.
 
 ### Phase 3 — Organizations
-- Org switcher, `/o/{orgId}` routing, permission-aware UI
-- Members, roles, invitations (accept flow included), API keys, audit log, transfer, delete
+- Organization switcher, permission-aware UI
+- Members, roles, invitations, API keys, audit log, ownership transfer, deletion
 
-Exit: E2E proves a member without `members.invite` sees no invite action and gets `403` if forced.
+Exit: a member without `members.invite` sees no invite action, and a forced request shows the `403` handling.
 
 ### Phase 4 — Billing
-- Plans page, Paddle checkout with `custom_data`, post-checkout polling, portal, entitlement gates, upgrade dialog
+- Plans, Paddle checkout, post-checkout refresh, portal, entitlement gates, upgrade dialog
 
-Exit: sandbox checkout on staging grants a feature that unlocks a gated screen without reload.
+Exit: a sandbox checkout on staging unlocks a gated screen without reload.
 
 ### Phase 5 — Privacy
-- Consent screen with GPC, user and org exports, erasure with grace period, consent-gated analytics hook
+- Consents with GPC, user and organization exports, erasure with grace period
 
-Exit: GPC set in the browser shows as withdrawn consent; export downloads and erasure cancel work end to end.
+Exit: a browser with GPC shows the withdrawn purposes; export download and erasure cancellation work end to end.
 
-### Phase 6 — Developer experience and hardening
-- `src/app/` example product module (notes, mirroring backend `modules/_template`)
+### Phase 6 — Developer experience
+- Example product feature (`notes`) in `src/app/` against the backend `modules/_template`
 - Guides in `docs/`: add a screen, upgrade from upstream, deploy, Cloudflare setup
-- Lighthouse and bundle budgets enforced, CSP violation test
 
-Exit: a new screen calling a new backend module is added in under 30 minutes using only the guide.
+Exit: a new screen for a new backend module is added in under 30 minutes using only the guide.
 
 ---
 
-## 12. Decisions
+## 13. Decisions
 
 | Topic | Decision |
 |---|---|
-| Rendering | Static SPA; no SSR (every screen is authenticated or trivially static) |
-| Hosting | Cloudflare Workers with static assets; Worker runs only on `/api/*` |
-| Framework | React 19, client-only SPA, no Server Components |
-| Public pages | Optional static Astro site, separate from the app |
+| Hosting | Cloudflare Workers with static assets; the Worker runs only on `/api/*` |
+| Rendering | Client-only React SPA; no SSR, no Server Components |
 | API origin | Same origin `/api`, proxied to `origin.example.com` in the same zone |
-| Auth | Backend cookie only; frontend holds no credentials |
-| Contract | `openapi.json` pinned to a backend tag; types generated and diffed in CI |
-| Previews | Mock-backed; full flows only on staging and production |
+| Authentication | Backend cookie only; the frontend holds no credentials |
+| Contract | `openapi.json` pinned to a backend tag; generated types checked in CI |
+| Dependencies | Seven runtime packages; native platform APIs before libraries |
+| Previews | Mock-backed and Access-protected; full flows on staging |
 | Locales | `en`, `es` |
 
-## 13. Open questions
+## 14. Future
 
-1. Marketing site: optional Astro `site/` (§3.3). Confirm whether the first product needs it and on which host (`www.` recommended).
-2. Which OIDC providers besides Google at launch?
-3. Should staging exist from phase 1 (needed for the phase 1 exit criterion)?
+- **Public website.** A separate Astro project (static output) on `www.example.com`, deployed as its own Worker. It shares design tokens with the app and never handles the session. Astro is owned by Cloudflare since January 2026, remains MIT licensed, and runs its dev server on workerd.
+- **Realtime updates.** Replace post-checkout polling with SSE once the backend ships `/api/v1/events`.
+- **Single startup request.** Switch to the aggregated `GET /me` once available.
 
-## 14. References
+## 15. References
 
 - Backend: `README.md`, `PLAN.md`, `crates/kernel/src/http.rs`, `modules/identity/src/{cookies,service,oidc}.rs`, `deploy/cloudflared/config.yaml`, `openapi.json`
-- Cloudflare HTTP request headers (CF-Connecting-IP on Worker subrequests) — https://developers.cloudflare.com/fundamentals/reference/http-request-headers/
-- Workers vs Pages compatibility matrix — https://developers.cloudflare.com/workers/static-assets/compatibility-matrix
 - Workers static assets routing — https://developers.cloudflare.com/workers/static-assets/routing/worker-script/
 - Wrangler configuration — https://developers.cloudflare.com/workers/wrangler/configuration/
-- Migrate from Pages to Workers — https://developers.cloudflare.com/workers/static-assets/migrate-from-pages/
+- Workers vs Pages compatibility matrix — https://developers.cloudflare.com/workers/static-assets/compatibility-matrix
+- Cloudflare HTTP request headers — https://developers.cloudflare.com/fundamentals/reference/http-request-headers/
+- Cloudflare acquires Astro — https://secure.businesswire.com/news/home/20260116386991/en/Cloudflare-Acquires-Astro-to-Accelerate-the-Future-of-High-Performance-Web-Development
 - Paddle webhook signature verification — https://developer.paddle.com/webhooks/signature-verification
