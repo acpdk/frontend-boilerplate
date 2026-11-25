@@ -6,7 +6,7 @@ test("organizations: invitations, permissions, roles, API keys, audit log and ow
   await signUp(page, owner, "Olivia Owner");
 
   await page.getByRole("button", { name: /^Organization: / }).click();
-  await page.getByRole("menuitem", { name: "New organization" }).click();
+  await page.getByRole("button", { name: "New organization" }).click();
   await page.getByLabel("Organization name").fill("Acme");
   await page.getByRole("button", { name: "Create organization" }).click();
   await expect(page.getByRole("heading", { name: "Acme settings" })).toBeVisible();

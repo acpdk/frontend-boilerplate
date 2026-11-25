@@ -1,10 +1,11 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { m } from "#src/core/i18n/messages.ts";
+import { linkedProvidersQuery } from "#src/core/session/oidc.ts";
 import { Button } from "#src/core/ui/Button.tsx";
 import { ProblemAlert } from "#src/core/ui/ProblemAlert.tsx";
 import { Section } from "#src/core/ui/Section.tsx";
 import { providersQuery } from "../auth/queries.ts";
-import { linkedProvidersQuery, useLinkProvider, useUnlinkProvider } from "./queries.ts";
+import { useLinkProvider, useUnlinkProvider } from "./queries.ts";
 
 export function LinkedAccountsSection() {
   const { data: providers } = useSuspenseQuery(providersQuery);

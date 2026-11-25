@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.1
+
+- Security: step-up with another account's passkey no longer replays the request as that account; URL tokens are scoped to their page; the deploy token is limited to the deploy steps.
+- Recovery: concurrent step-ups share one dialog, stale dialogs cannot clear newer ones, failed Turnstile or Paddle loads are retried.
+- OIDC-only users can step up with their provider.
+- Invitations survive sign-up across tabs.
+- Error page: signs out expired sessions, retries loaders, explains organization security requirements.
+- Paddle checkout: Apple Pay, Google Pay and payment popups allowed.
+- Signed-in first load from 186 KB to 144 KB: organization switcher without React Aria menus, create dialog on demand; the budget checks both landing pages.
+- Member role picker resets on errors and hides "Owner" from non-owners; `RequireFeature` stays silent without `billing.read`.
+
 ## 0.6.0
 
 - Guides: adding a screen for a backend module (with the complete `notes` example), upgrading from upstream, deployment and Cloudflare setup, testing. README points to them.

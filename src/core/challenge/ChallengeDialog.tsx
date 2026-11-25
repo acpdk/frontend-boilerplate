@@ -17,9 +17,13 @@ export function ChallengeDialog({ finish }: { finish: (retry: Retry | undefined)
       finish(undefined);
       return;
     }
+    let active = true;
     let remove = () => {};
     loadTurnstile()
       .then((turnstile) => {
+        if (!active) {
+          return;
+        }
         const widget = turnstile.render(element, {
           sitekey,
           theme: "auto",
@@ -29,7 +33,10 @@ export function ChallengeDialog({ finish }: { finish: (retry: Retry | undefined)
         remove = () => turnstile.remove(widget);
       })
       .catch(() => setFailed(true));
-    return () => remove();
+    return () => {
+      active = false;
+      remove();
+    };
   }, [finish]);
 
   return (

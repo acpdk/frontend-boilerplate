@@ -10,26 +10,34 @@ import { Dialog } from "../ui/Dialog.tsx";
 import { field } from "../ui/form.ts";
 import { ProblemAlert } from "../ui/ProblemAlert.tsx";
 import { TextField } from "../ui/TextField.tsx";
+import { linkedProvidersQuery, providerName, startOidc } from "./oidc.ts";
 import { meQuery } from "./queries.ts";
 import type { Retry } from "./recovery.ts";
 
 export function StepUpDialog({ finish }: { finish: (retry: Retry | undefined) => void }) {
   const { data: me } = useQuery(meQuery);
+  const { data: providers = [] } = useQuery(linkedProvidersQuery);
   const confirm = useMutation({
-    mutationFn: async (credential: { password: string } | { code: string } | "passkey") => {
+    mutationFn: async (credential: { password: string } | { code: string } | "passkey"): Promise<boolean> => {
       if (credential === "passkey") {
         await signInWithPasskey();
-        const current = body(await api.GET("/api/v1/me"));
-        if (current.id !== me?.id) {
-          globalThis.location.assign("/");
-        }
-      } else if ("password" in credential) {
+        return body(await api.GET("/api/v1/me")).id === me?.id;
+      }
+      if ("password" in credential) {
         await api.POST("/api/v1/auth/reauthenticate", { body: credential });
       } else {
         await api.POST("/api/v1/auth/mfa/totp", { body: credential });
       }
+      return true;
     },
-    onSuccess: () => finish({ headers: {} }),
+    onSuccess: (sameAccount) => {
+      if (sameAccount) {
+        finish({ headers: {} });
+      } else {
+        finish(undefined);
+        globalThis.location.assign("/");
+      }
+    },
   });
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -72,6 +80,18 @@ export function StepUpDialog({ finish }: { finish: (retry: Retry | undefined) =>
               {m.auth_use_passkey}
             </Button>
           )}
+          {providers.map((provider) => (
+            <Button
+              key={provider}
+              variant="secondary"
+              onPress={() => {
+                finish(undefined);
+                void startOidc(provider, globalThis.location.pathname + globalThis.location.search);
+              }}
+            >
+              {m.auth_continue_with(providerName(provider))}
+            </Button>
+          ))}
           <Button variant="secondary" onPress={() => finish(undefined)}>
             {m.common_cancel}
           </Button>

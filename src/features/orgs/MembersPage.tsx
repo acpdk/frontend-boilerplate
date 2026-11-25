@@ -30,7 +30,10 @@ export function MembersPage() {
   const { data: roles } = useSuspenseQuery(rolesQuery(org.id));
   const changeRole = useChangeRole(org.id);
   const remove = useRemoveMember(org.id);
-  const roleOptions = roles.map((role) => ({ value: role.id, label: role.name }));
+  const ownerRole = roles.find((role) => role.builtin === "owner")?.id;
+  const roleOptions = roles
+    .filter((role) => org.owner || role.builtin !== "owner")
+    .map((role) => ({ value: role.id, label: role.name }));
 
   return (
     <div className="flex flex-col gap-6">
@@ -44,9 +47,10 @@ export function MembersPage() {
                   {member.email} · {m.org_joined(formatDateTime(member.joined_at))}
                 </span>
               </div>
-              {can(MEMBERS_MANAGE) && member.user_id !== me.id ? (
+              {can(MEMBERS_MANAGE) && member.user_id !== me.id && (org.owner || member.role_id !== ownerRole) ? (
                 <div className="flex items-end gap-2">
                   <SelectField
+                    key={`${member.role_id}-${changeRole.isError}`}
                     label={m.org_role_of(member.name || member.email)}
                     hideLabel
                     name="role"

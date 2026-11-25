@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { Form } from "react-aria-components";
 import { m } from "#src/core/i18n/messages.ts";
 import { passkeysSupported } from "#src/core/passkeys/webauthn.ts";
+import { providerName } from "#src/core/session/oidc.ts";
 import { Button } from "#src/core/ui/Button.tsx";
 import { field } from "#src/core/ui/form.ts";
 import { Notice } from "#src/core/ui/Notice.tsx";
@@ -89,7 +90,7 @@ export function SignInPage({ next }: { next: string }) {
       )}
       {oidcProviders.map((provider) => (
         <Button key={provider} variant="secondary" onPress={() => oidc.mutate({ provider, next })}>
-          {m.auth_continue_with(provider.charAt(0).toUpperCase() + provider.slice(1))}
+          {m.auth_continue_with(providerName(provider))}
         </Button>
       ))}
       <ProblemAlert error={oidc.error} />

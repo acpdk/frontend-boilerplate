@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { m } from "#src/core/i18n/messages.ts";
+import { takeOidcReturn } from "#src/core/session/oidc.ts";
 import { oidcCallback } from "#src/core/session/url-secrets.ts";
 import { Notice } from "#src/core/ui/Notice.tsx";
 import { ProblemAlert } from "#src/core/ui/ProblemAlert.tsx";
 import { AuthLayout } from "./AuthLayout.tsx";
-import { takeOidcReturn, useCompleteSignIn, useOidcFinish } from "./queries.ts";
+import { useCompleteSignIn, useOidcFinish } from "./queries.ts";
 
 export function OidcCallbackPage({ provider }: { provider: string }) {
   const finish = useOidcFinish();

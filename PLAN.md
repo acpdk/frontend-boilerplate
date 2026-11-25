@@ -86,6 +86,8 @@ Small PRs to the backend, so the frontend needs no workarounds:
 12. `has_password` on `GET /me`, so the password form knows whether to ask for the current password.
 13. A permission catalog endpoint. The role editor derives the full list from the built-in `owner` role, which works but couples the UI to that role.
 14. A configurable sign-up and reset rate limit (10 per hour per IP, in memory). End-to-end suites have to budget their sign-ups and restart the backend between runs.
+15. Entitlements readable by every member. `GET /orgs/{id}/billing` needs `billing.read`, so a custom role without it cannot learn which plan features are active; `RequireFeature` then renders nothing rather than a wrong upgrade prompt.
+16. A composite `(at, id)` cursor for the security and audit logs. With `before = last.at` and `at < $2`, rows written in one transaction share a timestamp, and the ones at a page boundary are skipped.
 
 ---
 
@@ -476,7 +478,7 @@ Cookies, the CSRF check and the WebAuthn RP id all depend on `APP_PUBLIC_ORIGIN`
 | Worker | Vitest in workerd | Header allowlists, refused paths, secrets, error shape |
 | End to end | Playwright against the real backend | Sign-up → verify → sign-in → TOTP → passkey → invite → role change → checkout (Paddle mocked) → export → erasure |
 | Accessibility | axe in every E2E route | WCAG 2.2 AA |
-| Budgets | `scripts/size-budget.ts` (gzip of every script `index.html` loads), Lighthouse CI | 150 KB initial JS, performance ≥ 95 on sign-in |
+| Budgets | `scripts/size-budget.ts` (gzip of the static import closure of the entry plus the route chunks of each landing page), Lighthouse CI | 150 KB for the first load of sign-in and of the signed-in home, performance ≥ 95 on sign-in |
 
 ---
 
@@ -634,3 +636,23 @@ Exit check: an independent agent built the example `notes` screen (the frontend 
 - Cloudflare HTTP request headers — https://developers.cloudflare.com/fundamentals/reference/http-request-headers/
 - Cloudflare acquires Astro — https://secure.businesswire.com/news/home/20260116386991/en/Cloudflare-Acquires-Astro-to-Accelerate-the-Future-of-High-Performance-Web-Development
 - Paddle webhook signature verification — https://developer.paddle.com/webhooks/signature-verification
+
+## 16. Audit (2026-11-25)
+
+A full review of the code (an independent reviewer plus a configuration and bundle pass) found these defects, all fixed and covered by tests where testable:
+
+| Finding | Fix |
+|---|---|
+| A step-up with a passkey from another account replayed the original request as that account | The dialog cancels the retry and reloads when the account changed |
+| A late finish from a closed step-up could clear a newer one; concurrent step-ups failed | Recoveries finish once, only while current; concurrent step-ups share one dialog |
+| A failed Turnstile or Paddle.js load stayed cached until reload | The loaders forget a rejected load |
+| The challenge widget could render after its dialog closed | The effect ignores loads that finish after unmount |
+| An email-link token was visible to every page, so `/accept-invitation` could read the verification token; the invitation was kept per tab | URL tokens are scoped to the path they arrived on; the invitation is kept in `localStorage` for its 7-day lifetime |
+| OIDC-only users could not step up | The step-up dialog offers the linked providers |
+| An expired session on an uncached screen showed a dead-end error; "Try again" did not rerun loaders | The error page sends unauthenticated users to sign-in and retries with `router.invalidate()` |
+| Organizations that require two-step verification or a hardware key showed a generic error, and `/` kept returning there | The error page explains it and links to security settings; a failing organization is no longer remembered |
+| The Cloudflare deploy token was visible to install scripts, tests and the build | It is set only on the zone check and deploy steps |
+| `payment=()` blocked Apple Pay and Google Pay in the Paddle frame; COOP `same-origin` cut payment popups | `payment` allowed for the Paddle checkout hosts; COOP `same-origin-allow-popups` |
+| The size budget missed the signed-in first load (186 KB) | The organization switcher is a disclosure list instead of a React Aria menu, the create dialog loads on demand (144 KB); the budget now checks both landing pages |
+| A member without `billing.read` saw an upgrade prompt in a paid organization | `RequireFeature` renders nothing on `403` (backend change 15) |
+| The member role picker kept an unsaved role after an error and offered "Owner" to non-owners | It resets on error and lists "Owner" only for owners |

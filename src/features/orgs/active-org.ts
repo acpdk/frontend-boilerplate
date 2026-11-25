@@ -10,6 +10,14 @@ export function rememberOrg(orgId: string): void {
   } catch {}
 }
 
+export function forgetOrg(orgId: string): void {
+  try {
+    if (localStorage.getItem(KEY) === orgId) {
+      localStorage.removeItem(KEY);
+    }
+  } catch {}
+}
+
 export function defaultOrg(orgs: readonly OrgSummary[]): OrgSummary | undefined {
   let remembered: string | null = null;
   try {

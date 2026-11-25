@@ -1,10 +1,10 @@
 import { infiniteQueryOptions, queryOptions, useMutation } from "@tanstack/react-query";
 import { api, body } from "#src/core/api/client.ts";
-import { ceremony, linkedProviders, recoveryCodes, redirectUrl, totpSetup } from "#src/core/api/pending.ts";
+import { ceremony, recoveryCodes, totpSetup } from "#src/core/api/pending.ts";
 import { queryClient } from "#src/core/api/query-client.ts";
 import { createPasskey } from "#src/core/passkeys/webauthn.ts";
+import { linkedProvidersQuery, startOidc } from "#src/core/session/oidc.ts";
 import { meQuery } from "#src/core/session/queries.ts";
-import { rememberOidcReturn } from "../auth/queries.ts";
 
 const SECURITY_LOG_PAGE = 20;
 
@@ -16,11 +16,6 @@ export const sessionsQuery = queryOptions({
 export const passkeysQuery = queryOptions({
   queryKey: ["auth", "passkeys"],
   queryFn: () => api.GET("/api/v1/auth/passkeys").then(body),
-});
-
-export const linkedProvidersQuery = queryOptions({
-  queryKey: ["auth", "linked"],
-  queryFn: () => api.GET("/api/v1/auth/oidc").then(({ data }) => linkedProviders(data)),
 });
 
 export const securityLogQuery = infiniteQueryOptions({
@@ -87,13 +82,7 @@ export const useRevokeOtherSessions = () =>
   useMutation({ mutationFn: () => api.DELETE("/api/v1/auth/sessions"), onSuccess: refresh(sessionsQuery.queryKey) });
 
 export const useLinkProvider = () =>
-  useMutation({
-    mutationFn: async (provider: string) => {
-      const { data } = await api.POST("/api/v1/auth/oidc/{provider}/link", { params: { path: { provider } } });
-      rememberOidcReturn("/settings/security");
-      globalThis.location.assign(redirectUrl(data));
-    },
-  });
+  useMutation({ mutationFn: (provider: string) => startOidc(provider, "/settings/security", "link") });
 
 export const useUnlinkProvider = () =>
   useMutation({

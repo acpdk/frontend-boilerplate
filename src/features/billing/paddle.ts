@@ -12,18 +12,26 @@ export function loadPaddle(): Promise<Paddle | undefined> {
   if (!token) {
     return Promise.resolve(undefined);
   }
-  loading ??= import("@paddle/paddle-js").then(({ initializePaddle }) =>
-    initializePaddle({
-      environment,
-      token,
-      eventCallback: (event) => {
-        for (const listener of listeners) {
-          listener(event);
-        }
-      },
-    }),
-  );
-  return loading;
+  const current =
+    loading ??
+    import("@paddle/paddle-js")
+      .then(({ initializePaddle }) =>
+        initializePaddle({
+          environment,
+          token,
+          eventCallback: (event) => {
+            for (const listener of listeners) {
+              listener(event);
+            }
+          },
+        }),
+      )
+      .catch((error: unknown) => {
+        loading = undefined;
+        throw error;
+      });
+  loading = current;
+  return current;
 }
 
 export function onPaddleEvent(listener: (event: PaddleEventData) => void): () => void {

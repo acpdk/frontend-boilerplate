@@ -4,7 +4,7 @@
 |---|---|---|
 | Lint, format, types | `pnpm check` (Biome, `tsc`) | Source |
 | Unit and component | `pnpm check` (Vitest) | jsdom and Node |
-| Size budget | `pnpm build` | Production build, 150 KB gzip of initial JavaScript |
+| Size budget | `pnpm build` | Production build: 150 KB gzip for the first load of sign-in and of the signed-in home |
 | End to end | `pnpm e2e` | A running frontend and backend |
 
 ## Local backend for end-to-end tests

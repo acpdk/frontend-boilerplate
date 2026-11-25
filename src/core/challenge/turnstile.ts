@@ -19,13 +19,19 @@ let loading: Promise<Turnstile> | undefined;
 export const turnstileSiteKey: string | undefined = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
 export function loadTurnstile(): Promise<Turnstile> {
-  loading ??= new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = SCRIPT_URL;
-    script.async = true;
-    script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error("Turnstile unavailable")));
-    script.onerror = () => reject(new Error("Turnstile unavailable"));
-    document.head.append(script);
-  });
-  return loading;
+  const current =
+    loading ??
+    new Promise<Turnstile>((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = SCRIPT_URL;
+      script.async = true;
+      script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error("Turnstile unavailable")));
+      script.onerror = () => reject(new Error("Turnstile unavailable"));
+      document.head.append(script);
+    }).catch((error: unknown) => {
+      loading = undefined;
+      throw error;
+    });
+  loading = current;
+  return current;
 }

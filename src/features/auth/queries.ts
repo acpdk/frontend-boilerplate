@@ -1,17 +1,9 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { api } from "#src/core/api/client.ts";
-import {
-  passwordRequired,
-  providers,
-  redirectUrl,
-  type SessionStarted,
-  sessionStarted,
-} from "#src/core/api/pending.ts";
+import { passwordRequired, providers, type SessionStarted, sessionStarted } from "#src/core/api/pending.ts";
 import { signInWithPasskey } from "#src/core/passkeys/sign-in.ts";
-import { safeNext } from "#src/core/session/next.ts";
-
-const OIDC_RETURN = "oidc-return";
+import { startOidc } from "#src/core/session/oidc.ts";
 
 export const providersQuery = queryOptions({
   queryKey: ["auth", "providers"],
@@ -64,13 +56,7 @@ export const useSecondFactor = () =>
   });
 
 export const useOidcStart = () =>
-  useMutation({
-    mutationFn: async ({ provider, next }: { provider: string; next: string }) => {
-      const { data } = await api.POST("/api/v1/auth/oidc/{provider}/start", { params: { path: { provider } } });
-      rememberOidcReturn(next);
-      globalThis.location.assign(redirectUrl(data));
-    },
-  });
+  useMutation({ mutationFn: ({ provider, next }: { provider: string; next: string }) => startOidc(provider, next) });
 
 export const useOidcFinish = () =>
   useMutation({
@@ -79,22 +65,6 @@ export const useOidcFinish = () =>
         .POST("/api/v1/auth/oidc/{provider}/finish", { params: { path: { provider } }, body: { code, state } })
         .then(({ data }) => sessionStarted(data)),
   });
-
-export function rememberOidcReturn(path: string): void {
-  try {
-    sessionStorage.setItem(OIDC_RETURN, path);
-  } catch {}
-}
-
-export function takeOidcReturn(): string {
-  try {
-    const path = sessionStorage.getItem(OIDC_RETURN);
-    sessionStorage.removeItem(OIDC_RETURN);
-    return safeNext(path);
-  } catch {
-    return "/";
-  }
-}
 
 export function useCompleteSignIn() {
   const router = useRouter();

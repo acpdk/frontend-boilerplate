@@ -62,4 +62,36 @@ describe("api client recovery", () => {
     const { pendingRecovery } = await import("../session/recovery.ts");
     expect(pendingRecovery()).toBeUndefined();
   });
+  it("shares one step-up between concurrent requests", async () => {
+    fetch
+      .mockResolvedValueOnce(problem("step-up-required", 403))
+      .mockResolvedValueOnce(problem("step-up-required", 403))
+      .mockImplementation(() => Promise.resolve(Response.json({ ok: 1 })));
+    const api = await client();
+    const first = api.POST("/api/v1/auth/totp");
+    const second = api.DELETE("/api/v1/auth/totp");
+    const recovery = await whenRecoveryPending();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    recovery?.finish({ headers: {} });
+    expect((await first).response.status).toBe(200);
+    expect((await second).response.status).toBe(200);
+  });
+
+  it("ignores a late finish from a recovery that was already closed", async () => {
+    fetch
+      .mockResolvedValueOnce(problem("step-up-required", 403))
+      .mockResolvedValueOnce(problem("step-up-required", 403));
+    const api = await client();
+    const first = api.POST("/api/v1/auth/totp");
+    const stale = await whenRecoveryPending();
+    stale?.finish(undefined);
+    await expect(first).rejects.toMatchObject({ code: "step-up-required" });
+    const second = api.POST("/api/v1/auth/totp");
+    const { pendingRecovery } = await import("../session/recovery.ts");
+    await vi.waitFor(() => expect(pendingRecovery()).not.toBe(stale));
+    stale?.finish({ headers: {} });
+    expect(pendingRecovery()).toBeDefined();
+    pendingRecovery()?.finish(undefined);
+    await expect(second).rejects.toMatchObject({ code: "step-up-required" });
+  });
 });

@@ -17,24 +17,40 @@ const kinds: Record<string, RecoveryKind> = {
   "challenge-required": "challenge",
 };
 
-let pending: PendingRecovery | undefined;
+interface ActiveRecovery extends PendingRecovery {
+  waiting: ((retry: Retry | undefined) => void)[];
+}
+
+let pending: ActiveRecovery | undefined;
 const listeners = new Set<() => void>();
 
 export function recover(problem: Problem): Promise<Retry | undefined> {
   const kind = kinds[problem.code];
-  if (kind === undefined || pending !== undefined) {
-    return Promise.resolve(undefined);
-  }
   return new Promise((resolve) => {
-    pending = {
-      kind,
-      finish: (retry) => {
-        pending = undefined;
-        notify();
-        resolve(retry);
-      },
-    };
-    notify();
+    if (kind === undefined) {
+      resolve(undefined);
+    } else if (pending?.kind === "step-up" && kind === "step-up") {
+      pending.waiting.push(resolve);
+    } else if (pending) {
+      resolve(undefined);
+    } else {
+      const current: ActiveRecovery = {
+        kind,
+        waiting: [resolve],
+        finish: (retry) => {
+          if (pending !== current) {
+            return;
+          }
+          pending = undefined;
+          notify();
+          for (const waiter of current.waiting) {
+            waiter(retry);
+          }
+        },
+      };
+      pending = current;
+      notify();
+    }
   });
 }
 

@@ -207,7 +207,7 @@ pnpm build
 pnpm e2e <module>
 ```
 
-`pnpm build` also enforces the 150 KB initial JavaScript budget. Product routes are code-split, so a new screen should not move it.
+`pnpm build` also enforces the 150 KB budget for the first load of sign-in and of the signed-in home. Product routes are code-split, so a new screen should not move it; anything imported by `AppLayout` or the home page does.
 
 ## Checklist
 
