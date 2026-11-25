@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Organizations: switcher, creation, `/o/$orgId` routing with the last organization remembered.
+- Organization settings: general and security requirements, members, invitations, custom roles, API keys (secret shown once), audit log.
+- Ownership transfer, deletion and leaving, behind confirmation dialogs.
+- Invitation acceptance that survives sign-in, sign-up and email confirmation.
+- Permission-aware navigation and routes, with a forbidden page.
+- Product routes now live inside an organization: `src/routes/_authenticated/o/$orgId/(app)/`.
+
 ## 0.2.0
 
 - Sign-up, email confirmation, password reset, magic links, passkeys and OIDC sign-in.

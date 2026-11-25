@@ -84,6 +84,8 @@ Small PRs to the backend, so the frontend needs no workarounds:
 10. Discoverable passkeys at registration. `start_passkey_registration` sets `require_resident_key(false)`, but sign-in uses the discoverable flow, so security keys that honor the request cannot sign in. The frontend requests `residentKey: "required"` until the backend does.
 11. `mfa_required` from OIDC `finish`. It is always `false`; the guard catches the later `mfa-required` problem instead.
 12. `has_password` on `GET /me`, so the password form knows whether to ask for the current password.
+13. A permission catalog endpoint. The role editor derives the full list from the built-in `owner` role, which works but couples the UI to that role.
+14. A configurable sign-up and reset rate limit (10 per hour per IP, in memory). End-to-end suites have to budget their sign-ups and restart the backend between runs.
 
 ---
 
@@ -196,8 +198,11 @@ Browser ──HTTPS──▶ app.example.com  (Worker with static assets)
 │   │   ├── (core)/               public upstream routes (sign-in, email links)
 │   │   ├── _authenticated.tsx    session guard and app layout
 │   │   └── _authenticated/
-│   │       ├── (core)/           signed-in upstream routes
-│   │       └── (app)/            signed-in product routes
+│   │       ├── (core)/           signed-in upstream routes (home redirect, account settings)
+│   │       ├── o/$orgId.tsx      organization layout: loads the organization, remembers it
+│   │       └── o/$orgId/
+│   │           ├── (core)/       organization settings
+│   │           └── (app)/        product routes, always inside an organization
 │   └── app/                      product-owned code
 │       ├── product.ts            name and navigation
 │       ├── messages/             product messages, en.ts and es.ts
@@ -253,7 +258,7 @@ export const product: Product = {
 };
 ```
 
-`core` reads it to build the navigation and plan gates. Labels are message keys, so navigation is translated. Product routes live in `(app)` folders, product code in `src/app/`, product messages in `src/app/messages/` under keys prefixed with `product_`. Route groups do not merge across folders, so signed-in product routes must sit under `_authenticated/` to inherit the guard.
+`core` reads it to build the navigation and plan gates. Labels are message keys, so navigation is translated. Product routes live in `(app)` folders, product code in `src/app/`, product messages in `src/app/messages/` under keys prefixed with `product_`. Route groups do not merge across folders, so product routes sit under `_authenticated/o/$orgId/(app)/` to inherit the session guard and the organization context. Navigation items point at organization routes (`/o/$orgId/...`); the layout fills in the active organization.
 
 ### 5.5 Upgrade model
 
@@ -541,6 +546,15 @@ Status: done locally. Four end-to-end tests pass against the real backend, both 
 - Members, roles, invitations, API keys, audit log, ownership transfer, deletion
 
 Exit: a member without `members.invite` sees no invite action, and a forced request shows the `403` handling.
+
+Status: done locally. A two-user end-to-end test passes against the real backend and the production build: the owner creates an organization and invites a member; the member accepts from the email link, sees two members but no invite form and no API keys tab, gets `403` when forcing the invitation request, and sees the forbidden page on the API keys URL; the owner creates a custom role and an API key (secret shown once), reads them in the audit log, promotes the member to admin, transfers ownership and leaves, after which the organization URL answers "Page not found". The full suite (5 tests) passed three runs in a row. Implementation notes:
+- `/` redirects to the last organization used, or the personal one. The organization id lives in the URL, so tabs and shared links stay independent.
+- Settings routes check the permission in `beforeLoad` from the cached organization (`requirePermission`) and the tabs hide what the member cannot open. The backend stays the authority.
+- Built-in roles are recognized by `builtin`, never by name, since names are display text.
+- Destructive actions (remove member, delete role, revoke key, transfer, delete, leave) go through one `ConfirmButton`.
+- An invitation token is kept in `sessionStorage` until accepted, so it survives signing in, signing up and confirming the email in between.
+- A non-member opening an organization gets "Page not found", matching the backend, which does not reveal whether the organization exists.
+- Initial JavaScript is 137.6 KB gzip. The English message catalog is the part that grows with each phase; splitting it per feature is the next lever if the budget gets tight.
 
 ### Phase 4 — Billing
 - Plans, Paddle checkout, post-checkout refresh, portal, entitlement gates, upgrade dialog

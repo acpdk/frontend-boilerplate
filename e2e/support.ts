@@ -25,7 +25,7 @@ export async function mailLink(to: string, path: string): Promise<string> {
   if (!log) {
     throw new Error("Set E2E_MAIL_LOG to the backend log file");
   }
-  const pattern = new RegExp(`https?://\\S+/${path}#token=[\\w-]+`);
+  const pattern = new RegExp(`https?://\\S+/${path}#token=[\\w.-]+`);
   await expect
     .poll(() => linksTo(log, to, pattern).length, { message: `email with /${path} for ${to}`, timeout: 15_000 })
     .toBeGreaterThan(0);
@@ -69,14 +69,14 @@ export async function addVirtualAuthenticator(page: Page): Promise<void> {
   });
 }
 
-export async function signUp(page: Page, email: string): Promise<void> {
+export async function signUp(page: Page, email: string, name = "E2E User"): Promise<void> {
   await page.goto("/sign-up");
-  await page.getByLabel("Name").fill("E2E User");
+  await page.getByLabel("Name").fill(name);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("status")).toContainText("Check your inbox");
   await page.goto(await mailLink(email, "verify-email"));
   await page.getByRole("button", { name: "Confirm email" }).click();
-  await expect(page.getByRole("heading", { name: "Welcome, E2E User" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Welcome, ${name}` })).toBeVisible();
 }

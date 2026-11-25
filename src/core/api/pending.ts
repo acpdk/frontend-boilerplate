@@ -65,3 +65,14 @@ export const redirectUrl = (value: unknown): string => text(value, "url");
 export const providers = (value: unknown): string[] => texts(value, "providers");
 
 export const linkedProviders = (value: unknown): string[] => texts(value, "linked");
+
+export const createdId = (value: unknown): string => text(value, "id");
+
+export interface CreatedApiKey {
+  id: string;
+  key: string;
+}
+
+export const createdApiKey = (value: unknown): CreatedApiKey => ({ id: text(value, "id"), key: text(value, "key") });
+
+export const acceptedOrgId = (value: unknown): string => text(value, "org_id");

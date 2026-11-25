@@ -34,6 +34,12 @@ function defaultText(problem: Problem): string {
       return m.problem_challenge;
     case "step-up-required":
       return m.problem_step_up;
+    case "forbidden":
+      return m.problem_forbidden;
+    case "mfa-required":
+      return m.problem_mfa_required;
+    case "device-bound-required":
+      return m.problem_device_bound;
     case "invalid-request":
     case "conflict":
       return problem.detail ?? problem.message;

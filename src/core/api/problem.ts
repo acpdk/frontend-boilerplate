@@ -47,3 +47,5 @@ function isProblemBody(value: unknown): value is ProblemBody {
     typeof value.status === "number"
   );
 }
+
+export const forbidden = (): Problem => new Problem({ type: "/problems/forbidden", title: "Forbidden", status: 403 });

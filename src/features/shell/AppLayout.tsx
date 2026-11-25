@@ -1,15 +1,21 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, Outlet, useParams } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { product } from "#src/app/product.ts";
 import { isLocale, locale, m, setLocale } from "#src/core/i18n/messages.ts";
 import { meQuery } from "#src/core/session/queries.ts";
 import { useSignOut } from "#src/core/session/sign-out.ts";
 import { Button } from "#src/core/ui/Button.tsx";
+import { defaultOrg } from "../orgs/active-org.ts";
+import { OrgSwitcher } from "../orgs/OrgSwitcher.tsx";
+import { orgsQuery } from "../orgs/queries.ts";
 
 export function AppLayout() {
   const { data: me } = useSuspenseQuery(meQuery);
+  const { data: orgs } = useSuspenseQuery(orgsQuery);
   const signOut = useSignOut();
+  const params = useParams({ strict: false });
+  const orgId = params.orgId ?? defaultOrg(orgs)?.id;
 
   useEffect(() => {
     if (isLocale(me.locale) && me.locale !== locale) {
@@ -21,13 +27,25 @@ export function AppLayout() {
     <div className="min-h-dvh">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line px-6 py-3">
         <span className="font-semibold">{m[product.name]}</span>
-        <nav className="flex flex-1 gap-4">
-          {product.navigation.map((item) => (
-            <Link key={item.to} to={item.to} className="text-muted hover:text-ink [&.active]:text-ink">
-              {m[item.label]}
+        <OrgSwitcher currentId={params.orgId} />
+        {orgId && (
+          <nav className="flex flex-1 flex-wrap gap-4">
+            {product.navigation.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                params={{ orgId }}
+                activeOptions={{ exact: true }}
+                className="text-muted hover:text-ink [&.active]:text-ink"
+              >
+                {m[item.label]}
+              </Link>
+            ))}
+            <Link to="/o/$orgId/settings" params={{ orgId }} className="text-muted hover:text-ink [&.active]:text-ink">
+              {m.org_settings}
             </Link>
-          ))}
-        </nav>
+          </nav>
+        )}
         <Link to="/settings" className="text-sm text-muted hover:text-ink">
           {me.email}
         </Link>

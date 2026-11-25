@@ -1,12 +1,13 @@
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from "react-aria-components";
 
 interface ButtonProps extends AriaButtonProps {
-  variant?: "primary" | "secondary";
+  variant?: "primary" | "secondary" | "danger";
 }
 
 const variants = {
   primary: "bg-accent text-accent-ink hover:bg-accent/90",
   secondary: "border border-line text-ink hover:bg-line/50",
+  danger: "bg-danger text-surface hover:bg-danger/90",
 };
 
 export function Button({ variant = "primary", className, ...props }: ButtonProps) {

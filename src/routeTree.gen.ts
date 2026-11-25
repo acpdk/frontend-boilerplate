@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as coreAcceptInvitationRouteImport } from './routes/(core)/accept-invitation'
 import { Route as coreForgotPasswordRouteImport } from './routes/(core)/forgot-password'
 import { Route as coreMagicLinkRouteImport } from './routes/(core)/magic-link'
 import { Route as coreMfaRouteImport } from './routes/(core)/mfa'
@@ -17,15 +18,29 @@ import { Route as coreResetPasswordRouteImport } from './routes/(core)/reset-pas
 import { Route as coreSignInRouteImport } from './routes/(core)/sign-in'
 import { Route as coreSignUpRouteImport } from './routes/(core)/sign-up'
 import { Route as coreVerifyEmailRouteImport } from './routes/(core)/verify-email'
-import { Route as AuthenticatedappIndexRouteImport } from './routes/_authenticated/(app)/index'
+import { Route as AuthenticatedcoreIndexRouteImport } from './routes/_authenticated/(core)/index'
 import { Route as AuthenticatedcoreSettingsRouteImport } from './routes/_authenticated/(core)/settings'
+import { Route as AuthenticatedOOrgIdRouteImport } from './routes/_authenticated/o/$orgId'
 import { Route as coreAuthCallbackProviderRouteImport } from './routes/(core)/auth/callback/$provider'
 import { Route as AuthenticatedcoreSettingsIndexRouteImport } from './routes/_authenticated/(core)/settings/index'
 import { Route as AuthenticatedcoreSettingsProfileRouteImport } from './routes/_authenticated/(core)/settings/profile'
 import { Route as AuthenticatedcoreSettingsSecurityRouteImport } from './routes/_authenticated/(core)/settings/security'
+import { Route as AuthenticatedOOrgIdappIndexRouteImport } from './routes/_authenticated/o/$orgId/(app)/index'
+import { Route as AuthenticatedOOrgIdcoreSettingsRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings'
+import { Route as AuthenticatedOOrgIdcoreSettingsIndexRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/index'
+import { Route as AuthenticatedOOrgIdcoreSettingsApiKeysRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/api-keys'
+import { Route as AuthenticatedOOrgIdcoreSettingsAuditLogRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/audit-log'
+import { Route as AuthenticatedOOrgIdcoreSettingsGeneralRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/general'
+import { Route as AuthenticatedOOrgIdcoreSettingsMembersRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/members'
+import { Route as AuthenticatedOOrgIdcoreSettingsRolesRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/roles'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const coreAcceptInvitationRoute = coreAcceptInvitationRouteImport.update({
+  id: '/(core)/accept-invitation',
+  path: '/accept-invitation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const coreForgotPasswordRoute = coreForgotPasswordRouteImport.update({
@@ -63,8 +78,8 @@ const coreVerifyEmailRoute = coreVerifyEmailRouteImport.update({
   path: '/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedappIndexRoute = AuthenticatedappIndexRouteImport.update({
-  id: '/(app)/',
+const AuthenticatedcoreIndexRoute = AuthenticatedcoreIndexRouteImport.update({
+  id: '/(core)/',
   path: '/',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
@@ -74,6 +89,11 @@ const AuthenticatedcoreSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedOOrgIdRoute = AuthenticatedOOrgIdRouteImport.update({
+  id: '/o/$orgId',
+  path: '/o/$orgId',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const coreAuthCallbackProviderRoute =
   coreAuthCallbackProviderRouteImport.update({
     id: '/(core)/auth/callback/$provider',
@@ -98,9 +118,58 @@ const AuthenticatedcoreSettingsSecurityRoute =
     path: '/security',
     getParentRoute: () => AuthenticatedcoreSettingsRoute,
   } as any)
+const AuthenticatedOOrgIdappIndexRoute =
+  AuthenticatedOOrgIdappIndexRouteImport.update({
+    id: '/(app)/',
+    path: '/',
+    getParentRoute: () => AuthenticatedOOrgIdRoute,
+  } as any)
+const AuthenticatedOOrgIdcoreSettingsRoute =
+  AuthenticatedOOrgIdcoreSettingsRouteImport.update({
+    id: '/(core)/settings',
+    path: '/settings',
+    getParentRoute: () => AuthenticatedOOrgIdRoute,
+  } as any)
+const AuthenticatedOOrgIdcoreSettingsIndexRoute =
+  AuthenticatedOOrgIdcoreSettingsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedOOrgIdcoreSettingsRoute,
+  } as any)
+const AuthenticatedOOrgIdcoreSettingsApiKeysRoute =
+  AuthenticatedOOrgIdcoreSettingsApiKeysRouteImport.update({
+    id: '/api-keys',
+    path: '/api-keys',
+    getParentRoute: () => AuthenticatedOOrgIdcoreSettingsRoute,
+  } as any)
+const AuthenticatedOOrgIdcoreSettingsAuditLogRoute =
+  AuthenticatedOOrgIdcoreSettingsAuditLogRouteImport.update({
+    id: '/audit-log',
+    path: '/audit-log',
+    getParentRoute: () => AuthenticatedOOrgIdcoreSettingsRoute,
+  } as any)
+const AuthenticatedOOrgIdcoreSettingsGeneralRoute =
+  AuthenticatedOOrgIdcoreSettingsGeneralRouteImport.update({
+    id: '/general',
+    path: '/general',
+    getParentRoute: () => AuthenticatedOOrgIdcoreSettingsRoute,
+  } as any)
+const AuthenticatedOOrgIdcoreSettingsMembersRoute =
+  AuthenticatedOOrgIdcoreSettingsMembersRouteImport.update({
+    id: '/members',
+    path: '/members',
+    getParentRoute: () => AuthenticatedOOrgIdcoreSettingsRoute,
+  } as any)
+const AuthenticatedOOrgIdcoreSettingsRolesRoute =
+  AuthenticatedOOrgIdcoreSettingsRolesRouteImport.update({
+    id: '/roles',
+    path: '/roles',
+    getParentRoute: () => AuthenticatedOOrgIdcoreSettingsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof AuthenticatedappIndexRoute
+  '/': typeof AuthenticatedcoreIndexRoute
+  '/accept-invitation': typeof coreAcceptInvitationRoute
   '/forgot-password': typeof coreForgotPasswordRoute
   '/magic-link': typeof coreMagicLinkRoute
   '/mfa': typeof coreMfaRoute
@@ -109,12 +178,22 @@ export interface FileRoutesByFullPath {
   '/sign-up': typeof coreSignUpRoute
   '/verify-email': typeof coreVerifyEmailRoute
   '/settings': typeof AuthenticatedcoreSettingsRouteWithChildren
+  '/o/$orgId': typeof AuthenticatedOOrgIdRouteWithChildren
   '/auth/callback/$provider': typeof coreAuthCallbackProviderRoute
   '/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
   '/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
   '/settings/': typeof AuthenticatedcoreSettingsIndexRoute
+  '/o/$orgId/settings': typeof AuthenticatedOOrgIdcoreSettingsRouteWithChildren
+  '/o/$orgId/': typeof AuthenticatedOOrgIdappIndexRoute
+  '/o/$orgId/settings/api-keys': typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
+  '/o/$orgId/settings/audit-log': typeof AuthenticatedOOrgIdcoreSettingsAuditLogRoute
+  '/o/$orgId/settings/general': typeof AuthenticatedOOrgIdcoreSettingsGeneralRoute
+  '/o/$orgId/settings/members': typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
+  '/o/$orgId/settings/roles': typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
+  '/o/$orgId/settings/': typeof AuthenticatedOOrgIdcoreSettingsIndexRoute
 }
 export interface FileRoutesByTo {
+  '/accept-invitation': typeof coreAcceptInvitationRoute
   '/forgot-password': typeof coreForgotPasswordRoute
   '/magic-link': typeof coreMagicLinkRoute
   '/mfa': typeof coreMfaRoute
@@ -122,15 +201,23 @@ export interface FileRoutesByTo {
   '/sign-in': typeof coreSignInRoute
   '/sign-up': typeof coreSignUpRoute
   '/verify-email': typeof coreVerifyEmailRoute
-  '/': typeof AuthenticatedappIndexRoute
+  '/': typeof AuthenticatedcoreIndexRoute
   '/auth/callback/$provider': typeof coreAuthCallbackProviderRoute
   '/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
   '/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
   '/settings': typeof AuthenticatedcoreSettingsIndexRoute
+  '/o/$orgId': typeof AuthenticatedOOrgIdappIndexRoute
+  '/o/$orgId/settings/api-keys': typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
+  '/o/$orgId/settings/audit-log': typeof AuthenticatedOOrgIdcoreSettingsAuditLogRoute
+  '/o/$orgId/settings/general': typeof AuthenticatedOOrgIdcoreSettingsGeneralRoute
+  '/o/$orgId/settings/members': typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
+  '/o/$orgId/settings/roles': typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
+  '/o/$orgId/settings': typeof AuthenticatedOOrgIdcoreSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/(core)/accept-invitation': typeof coreAcceptInvitationRoute
   '/(core)/forgot-password': typeof coreForgotPasswordRoute
   '/(core)/magic-link': typeof coreMagicLinkRoute
   '/(core)/mfa': typeof coreMfaRoute
@@ -139,16 +226,26 @@ export interface FileRoutesById {
   '/(core)/sign-up': typeof coreSignUpRoute
   '/(core)/verify-email': typeof coreVerifyEmailRoute
   '/_authenticated/(core)/settings': typeof AuthenticatedcoreSettingsRouteWithChildren
-  '/_authenticated/(app)/': typeof AuthenticatedappIndexRoute
+  '/_authenticated/o/$orgId': typeof AuthenticatedOOrgIdRouteWithChildren
+  '/_authenticated/(core)/': typeof AuthenticatedcoreIndexRoute
   '/(core)/auth/callback/$provider': typeof coreAuthCallbackProviderRoute
   '/_authenticated/(core)/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
   '/_authenticated/(core)/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
   '/_authenticated/(core)/settings/': typeof AuthenticatedcoreSettingsIndexRoute
+  '/_authenticated/o/$orgId/(core)/settings': typeof AuthenticatedOOrgIdcoreSettingsRouteWithChildren
+  '/_authenticated/o/$orgId/(app)/': typeof AuthenticatedOOrgIdappIndexRoute
+  '/_authenticated/o/$orgId/(core)/settings/api-keys': typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
+  '/_authenticated/o/$orgId/(core)/settings/audit-log': typeof AuthenticatedOOrgIdcoreSettingsAuditLogRoute
+  '/_authenticated/o/$orgId/(core)/settings/general': typeof AuthenticatedOOrgIdcoreSettingsGeneralRoute
+  '/_authenticated/o/$orgId/(core)/settings/members': typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
+  '/_authenticated/o/$orgId/(core)/settings/roles': typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
+  '/_authenticated/o/$orgId/(core)/settings/': typeof AuthenticatedOOrgIdcoreSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/accept-invitation'
     | '/forgot-password'
     | '/magic-link'
     | '/mfa'
@@ -157,12 +254,22 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/verify-email'
     | '/settings'
+    | '/o/$orgId'
     | '/auth/callback/$provider'
     | '/settings/profile'
     | '/settings/security'
     | '/settings/'
+    | '/o/$orgId/settings'
+    | '/o/$orgId/'
+    | '/o/$orgId/settings/api-keys'
+    | '/o/$orgId/settings/audit-log'
+    | '/o/$orgId/settings/general'
+    | '/o/$orgId/settings/members'
+    | '/o/$orgId/settings/roles'
+    | '/o/$orgId/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/accept-invitation'
     | '/forgot-password'
     | '/magic-link'
     | '/mfa'
@@ -175,9 +282,17 @@ export interface FileRouteTypes {
     | '/settings/profile'
     | '/settings/security'
     | '/settings'
+    | '/o/$orgId'
+    | '/o/$orgId/settings/api-keys'
+    | '/o/$orgId/settings/audit-log'
+    | '/o/$orgId/settings/general'
+    | '/o/$orgId/settings/members'
+    | '/o/$orgId/settings/roles'
+    | '/o/$orgId/settings'
   id:
     | '__root__'
     | '/_authenticated'
+    | '/(core)/accept-invitation'
     | '/(core)/forgot-password'
     | '/(core)/magic-link'
     | '/(core)/mfa'
@@ -186,15 +301,25 @@ export interface FileRouteTypes {
     | '/(core)/sign-up'
     | '/(core)/verify-email'
     | '/_authenticated/(core)/settings'
-    | '/_authenticated/(app)/'
+    | '/_authenticated/o/$orgId'
+    | '/_authenticated/(core)/'
     | '/(core)/auth/callback/$provider'
     | '/_authenticated/(core)/settings/profile'
     | '/_authenticated/(core)/settings/security'
     | '/_authenticated/(core)/settings/'
+    | '/_authenticated/o/$orgId/(core)/settings'
+    | '/_authenticated/o/$orgId/(app)/'
+    | '/_authenticated/o/$orgId/(core)/settings/api-keys'
+    | '/_authenticated/o/$orgId/(core)/settings/audit-log'
+    | '/_authenticated/o/$orgId/(core)/settings/general'
+    | '/_authenticated/o/$orgId/(core)/settings/members'
+    | '/_authenticated/o/$orgId/(core)/settings/roles'
+    | '/_authenticated/o/$orgId/(core)/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  coreAcceptInvitationRoute: typeof coreAcceptInvitationRoute
   coreForgotPasswordRoute: typeof coreForgotPasswordRoute
   coreMagicLinkRoute: typeof coreMagicLinkRoute
   coreMfaRoute: typeof coreMfaRoute
@@ -212,6 +337,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(core)/accept-invitation': {
+      id: '/(core)/accept-invitation'
+      path: '/accept-invitation'
+      fullPath: '/accept-invitation'
+      preLoaderRoute: typeof coreAcceptInvitationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/(core)/forgot-password': {
@@ -263,11 +395,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof coreVerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/(app)/': {
-      id: '/_authenticated/(app)/'
+    '/_authenticated/(core)/': {
+      id: '/_authenticated/(core)/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedappIndexRouteImport
+      preLoaderRoute: typeof AuthenticatedcoreIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/(core)/settings': {
@@ -275,6 +407,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AuthenticatedcoreSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/o/$orgId': {
+      id: '/_authenticated/o/$orgId'
+      path: '/o/$orgId'
+      fullPath: '/o/$orgId'
+      preLoaderRoute: typeof AuthenticatedOOrgIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/(core)/auth/callback/$provider': {
@@ -305,6 +444,62 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedcoreSettingsSecurityRouteImport
       parentRoute: typeof AuthenticatedcoreSettingsRoute
     }
+    '/_authenticated/o/$orgId/(app)/': {
+      id: '/_authenticated/o/$orgId/(app)/'
+      path: '/'
+      fullPath: '/o/$orgId/'
+      preLoaderRoute: typeof AuthenticatedOOrgIdappIndexRouteImport
+      parentRoute: typeof AuthenticatedOOrgIdRoute
+    }
+    '/_authenticated/o/$orgId/(core)/settings': {
+      id: '/_authenticated/o/$orgId/(core)/settings'
+      path: '/settings'
+      fullPath: '/o/$orgId/settings'
+      preLoaderRoute: typeof AuthenticatedOOrgIdcoreSettingsRouteImport
+      parentRoute: typeof AuthenticatedOOrgIdRoute
+    }
+    '/_authenticated/o/$orgId/(core)/settings/': {
+      id: '/_authenticated/o/$orgId/(core)/settings/'
+      path: '/'
+      fullPath: '/o/$orgId/settings/'
+      preLoaderRoute: typeof AuthenticatedOOrgIdcoreSettingsIndexRouteImport
+      parentRoute: typeof AuthenticatedOOrgIdcoreSettingsRoute
+    }
+    '/_authenticated/o/$orgId/(core)/settings/api-keys': {
+      id: '/_authenticated/o/$orgId/(core)/settings/api-keys'
+      path: '/api-keys'
+      fullPath: '/o/$orgId/settings/api-keys'
+      preLoaderRoute: typeof AuthenticatedOOrgIdcoreSettingsApiKeysRouteImport
+      parentRoute: typeof AuthenticatedOOrgIdcoreSettingsRoute
+    }
+    '/_authenticated/o/$orgId/(core)/settings/audit-log': {
+      id: '/_authenticated/o/$orgId/(core)/settings/audit-log'
+      path: '/audit-log'
+      fullPath: '/o/$orgId/settings/audit-log'
+      preLoaderRoute: typeof AuthenticatedOOrgIdcoreSettingsAuditLogRouteImport
+      parentRoute: typeof AuthenticatedOOrgIdcoreSettingsRoute
+    }
+    '/_authenticated/o/$orgId/(core)/settings/general': {
+      id: '/_authenticated/o/$orgId/(core)/settings/general'
+      path: '/general'
+      fullPath: '/o/$orgId/settings/general'
+      preLoaderRoute: typeof AuthenticatedOOrgIdcoreSettingsGeneralRouteImport
+      parentRoute: typeof AuthenticatedOOrgIdcoreSettingsRoute
+    }
+    '/_authenticated/o/$orgId/(core)/settings/members': {
+      id: '/_authenticated/o/$orgId/(core)/settings/members'
+      path: '/members'
+      fullPath: '/o/$orgId/settings/members'
+      preLoaderRoute: typeof AuthenticatedOOrgIdcoreSettingsMembersRouteImport
+      parentRoute: typeof AuthenticatedOOrgIdcoreSettingsRoute
+    }
+    '/_authenticated/o/$orgId/(core)/settings/roles': {
+      id: '/_authenticated/o/$orgId/(core)/settings/roles'
+      path: '/roles'
+      fullPath: '/o/$orgId/settings/roles'
+      preLoaderRoute: typeof AuthenticatedOOrgIdcoreSettingsRolesRouteImport
+      parentRoute: typeof AuthenticatedOOrgIdcoreSettingsRoute
+    }
   }
 }
 
@@ -328,14 +523,60 @@ const AuthenticatedcoreSettingsRouteWithChildren =
     AuthenticatedcoreSettingsRouteChildren,
   )
 
+interface AuthenticatedOOrgIdcoreSettingsRouteChildren {
+  AuthenticatedOOrgIdcoreSettingsApiKeysRoute: typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
+  AuthenticatedOOrgIdcoreSettingsAuditLogRoute: typeof AuthenticatedOOrgIdcoreSettingsAuditLogRoute
+  AuthenticatedOOrgIdcoreSettingsGeneralRoute: typeof AuthenticatedOOrgIdcoreSettingsGeneralRoute
+  AuthenticatedOOrgIdcoreSettingsMembersRoute: typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
+  AuthenticatedOOrgIdcoreSettingsRolesRoute: typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
+  AuthenticatedOOrgIdcoreSettingsIndexRoute: typeof AuthenticatedOOrgIdcoreSettingsIndexRoute
+}
+
+const AuthenticatedOOrgIdcoreSettingsRouteChildren: AuthenticatedOOrgIdcoreSettingsRouteChildren =
+  {
+    AuthenticatedOOrgIdcoreSettingsApiKeysRoute:
+      AuthenticatedOOrgIdcoreSettingsApiKeysRoute,
+    AuthenticatedOOrgIdcoreSettingsAuditLogRoute:
+      AuthenticatedOOrgIdcoreSettingsAuditLogRoute,
+    AuthenticatedOOrgIdcoreSettingsGeneralRoute:
+      AuthenticatedOOrgIdcoreSettingsGeneralRoute,
+    AuthenticatedOOrgIdcoreSettingsMembersRoute:
+      AuthenticatedOOrgIdcoreSettingsMembersRoute,
+    AuthenticatedOOrgIdcoreSettingsRolesRoute:
+      AuthenticatedOOrgIdcoreSettingsRolesRoute,
+    AuthenticatedOOrgIdcoreSettingsIndexRoute:
+      AuthenticatedOOrgIdcoreSettingsIndexRoute,
+  }
+
+const AuthenticatedOOrgIdcoreSettingsRouteWithChildren =
+  AuthenticatedOOrgIdcoreSettingsRoute._addFileChildren(
+    AuthenticatedOOrgIdcoreSettingsRouteChildren,
+  )
+
+interface AuthenticatedOOrgIdRouteChildren {
+  AuthenticatedOOrgIdcoreSettingsRoute: typeof AuthenticatedOOrgIdcoreSettingsRouteWithChildren
+  AuthenticatedOOrgIdappIndexRoute: typeof AuthenticatedOOrgIdappIndexRoute
+}
+
+const AuthenticatedOOrgIdRouteChildren: AuthenticatedOOrgIdRouteChildren = {
+  AuthenticatedOOrgIdcoreSettingsRoute:
+    AuthenticatedOOrgIdcoreSettingsRouteWithChildren,
+  AuthenticatedOOrgIdappIndexRoute: AuthenticatedOOrgIdappIndexRoute,
+}
+
+const AuthenticatedOOrgIdRouteWithChildren =
+  AuthenticatedOOrgIdRoute._addFileChildren(AuthenticatedOOrgIdRouteChildren)
+
 interface AuthenticatedRouteChildren {
   AuthenticatedcoreSettingsRoute: typeof AuthenticatedcoreSettingsRouteWithChildren
-  AuthenticatedappIndexRoute: typeof AuthenticatedappIndexRoute
+  AuthenticatedOOrgIdRoute: typeof AuthenticatedOOrgIdRouteWithChildren
+  AuthenticatedcoreIndexRoute: typeof AuthenticatedcoreIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedcoreSettingsRoute: AuthenticatedcoreSettingsRouteWithChildren,
-  AuthenticatedappIndexRoute: AuthenticatedappIndexRoute,
+  AuthenticatedOOrgIdRoute: AuthenticatedOOrgIdRouteWithChildren,
+  AuthenticatedcoreIndexRoute: AuthenticatedcoreIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
@@ -344,6 +585,7 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  coreAcceptInvitationRoute: coreAcceptInvitationRoute,
   coreForgotPasswordRoute: coreForgotPasswordRoute,
   coreMagicLinkRoute: coreMagicLinkRoute,
   coreMfaRoute: coreMfaRoute,

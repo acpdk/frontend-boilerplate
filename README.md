@@ -44,13 +44,13 @@ VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA pnpm build && pnpm preview
 E2E_MAIL_LOG=/path/to/backend.log pnpm e2e
 ```
 
-Running against the production build also checks the CSP: any violation fails the test. Restart the backend between runs, because its sign-up and reset limits live in memory. `.env.development` holds the Turnstile test site key for `pnpm dev`.
+Running against the production build also checks the CSP: any violation fails the test. Restart the backend between runs: its sign-up and reset limit (10 per hour per IP) lives in memory. The Turnstile test pushes that limit on purpose, which is why it sits in `turnstile.spec.ts` and runs last. `.env.development` holds the Turnstile test site key for `pnpm dev`.
 
 ## Adding a screen
 
 1. Add a query or mutation in the feature's `queries.ts`, using the typed `api` client.
 2. Add the component in `src/features/<feature>/` (core) or `src/app/features/<feature>/` (product).
-3. Add a route file. Pages behind sign-in go under `src/routes/_authenticated/`, product pages in an `(app)` folder.
+3. Add a route file. Product pages go under `src/routes/_authenticated/o/$orgId/(app)/`, so they get the session guard and the active organization (`useOrg()` returns it with `can(permission)`).
 4. Add messages to every locale file. A missing translation is a type error.
 5. Product navigation lives in `src/app/product.ts`.
 

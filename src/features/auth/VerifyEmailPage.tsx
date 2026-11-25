@@ -5,6 +5,7 @@ import { Button } from "#src/core/ui/Button.tsx";
 import { Notice } from "#src/core/ui/Notice.tsx";
 import { ProblemAlert } from "#src/core/ui/ProblemAlert.tsx";
 import { useChangePassword } from "../account/queries.ts";
+import { pendingInvitation } from "../orgs/pending-invitation.ts";
 import { AuthLayout } from "./AuthLayout.tsx";
 import { NewPasswordForm } from "./NewPasswordForm.tsx";
 import { useVerifyEmail } from "./queries.ts";
@@ -14,7 +15,7 @@ export function VerifyEmailPage() {
   const token = urlToken();
   const verify = useVerifyEmail();
   const setPassword = useChangePassword();
-  const home = () => router.history.push("/");
+  const home = () => router.history.push(pendingInvitation() ? "/accept-invitation" : "/");
 
   return (
     <AuthLayout title={m.auth_verify_title}>
