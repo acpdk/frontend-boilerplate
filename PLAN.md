@@ -1,6 +1,6 @@
 # Frontend Boilerplate — Implementation Plan
 
-Web frontend foundation for subscription SaaS products built on [`backend-boilerplate`](https://github.com/acpdk/backend-boilerplate). Static SPA on Cloudflare Pages, with a Pages Function that proxies `/api/*` to the backend through Cloudflare Tunnel, so the browser only ever talks to one origin.
+Web frontend foundation for subscription SaaS products built on [`backend-boilerplate`](https://github.com/acpdk/backend-boilerplate). Static SPA on Cloudflare Workers with static assets, with a Worker that proxies `/api/*` to the backend through Cloudflare Tunnel, so the browser only ever talks to one origin.
 
 Status: design proposal. Research pass: 2026-11-25, against backend commit `1e1c157`.
 
@@ -30,9 +30,9 @@ Findings from reading `backend-boilerplate` that constrain the frontend:
 |---|---|---|
 | All routes under `/api/v1`, OpenAPI 3.1 committed as `openapi.json` | `crates/kernel/src/http.rs`, README | Typed client generated with `openapi-typescript` (CI already pins `7.13.0`) |
 | Auth is the `__Host-session` cookie (`Secure; HttpOnly; SameSite=Lax; Path=/`), no JWT | `modules/identity/src/cookies.rs` | Frontend never sees a token. Same origin is mandatory: `__Host-` cookies cannot be set cross-site |
-| CSRF guard: unsafe methods with cookies need `Sec-Fetch-Site: same-origin` or `Origin == APP_PUBLIC_ORIGIN` | `http.rs::is_cross_site_with_cookies` | Proxy must forward `Origin` and `Sec-Fetch-*` unchanged. `APP_PUBLIC_ORIGIN` must equal the Pages custom domain |
+| CSRF guard: unsafe methods with cookies need `Sec-Fetch-Site: same-origin` or `Origin == APP_PUBLIC_ORIGIN` | `http.rs::is_cross_site_with_cookies` | Proxy must forward `Origin` and `Sec-Fetch-*` unchanged. `APP_PUBLIC_ORIGIN` must equal the Worker custom domain |
 | Client IP read from `CF-Connecting-IP` only | `http.rs::ClientIp` | Rate limits, lockouts and "new network" alerts depend on it. Proxy target must be in the **same Cloudflare zone** (same-zone Worker subrequests keep the visitor IP; cross-zone ones get a Worker IP) |
-| `origin.example.com` tunnel ingress has `access.required: true` | `deploy/cloudflared/config.yaml` | Proxy adds `CF-Access-Client-Id` / `CF-Access-Client-Secret` (Access service token) from Pages secrets |
+| `origin.example.com` tunnel ingress has `access.required: true` | `deploy/cloudflared/config.yaml` | Proxy adds `CF-Access-Client-Id` / `CF-Access-Client-Secret` (Access service token) from Worker secrets |
 | WebAuthn RP id = host of `APP_PUBLIC_ORIGIN` | `modules/identity/src/service.rs` | Passkeys only work on the production/staging host, never on `*.pages.dev` previews |
 | Email links: `/verify-email`, `/reset-password`, `/magic-link`, `/accept-invitation`, token in `#token=` | `identity/service.rs`, `tenancy/invitations.rs` | Those routes are fixed. Read the fragment, then `history.replaceState` to clear it |
 | OIDC redirect URI `{origin}/auth/callback/{provider}` | `identity/oidc.rs` | Callback route reads `code`/`state` from the query and posts to `/auth/oidc/{provider}/finish` |
@@ -65,8 +65,8 @@ Versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. Only releas
 | Concern | Choice | Why |
 |---|---|---|
 | Language | TypeScript, `strict` + `noUncheckedIndexedAccess` | Contract errors at compile time |
-| Build | Vite | Static output for Pages, fast dev server with `/api` proxy |
-| UI | React 19 | Ecosystem for Paddle.js, WebAuthn, accessible primitives |
+| Build | Vite + `@cloudflare/vite-plugin` | Static output plus the Worker in one build; `vite dev` runs the Worker in workerd, so local dev matches production |
+| UI | React 19, client-only (no Server Components, no Next.js) | See §3.2 |
 | Routing | TanStack Router (file based) | Type-safe params and search, route loaders, code splitting per route |
 | Server state | TanStack Query | Cache, retries, invalidation; no Redux/Zustand |
 | API client | `openapi-typescript` + `openapi-fetch` | Types from `openapi.json`, about 6 KB runtime, no codegen of functions |
@@ -77,7 +77,7 @@ Versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. Only releas
 | Passkeys | Native `PublicKeyCredential.parseCreationOptionsFromJSON` / `parseRequestOptionsFromJSON`, `@simplewebauthn/browser` as fallback | Unwraps `webauthn-rs` `{ publicKey }` options |
 | Billing | `@paddle/paddle-js` | Official loader for Paddle.js v2 |
 | Bot challenge | Cloudflare Turnstile (explicit render) | Required by backend `challenge-required` |
-| Edge proxy | Pages Functions (`functions/api/[[path]].ts`) | Same origin, Access service token, no CORS |
+| Edge proxy | Worker (`src/edge/worker.ts`) with static assets | Same origin, Access service token, no CORS |
 | Unit/component tests | Vitest + Testing Library + MSW | MSW handlers typed from `openapi.json` |
 | E2E | Playwright against the real backend in Docker Compose | Proves cookies, CSRF, passkeys (virtual authenticator) and RLS behavior |
 | Accessibility | `axe-core` in Playwright | WCAG 2.2 AA gate |
@@ -89,9 +89,34 @@ Versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. Only releas
 
 Selection rule: only libraries with a stable major (≥ 1.0), active maintenance and a release older than two weeks. Each new runtime dependency needs a justification in the PR, as in the backend. Paraglide JS is the youngest choice here; if its maturity is a concern, Lingui is the drop-in alternative with the same compile-time model.
 
-### 3.1 Pages vs Workers with static assets
+### 3.1 Hosting: Workers with static assets
 
-Cloudflare now recommends Workers with static assets for new projects and focuses new features there, while Pages remains supported. Recommendation: deploy on **Workers with static assets**, because it is where Cloudflare invests (stability over time) and it serves assets before the Worker by default, so only `/api/*` runs code. If Pages is a hard requirement, the plan works unchanged on Pages. Either way the code keeps the proxy as a plain `fetch` handler in `src/edge/proxy.ts`. `functions/api/[[path]].ts` is a three-line adapter, so moving to Workers static assets later means adding a `wrangler.jsonc` with `assets` and `run_worker_first: ["/api/*"]`, with no code changes. Decision point: confirm before phase 1 deploys anything.
+Decision: **Workers with static assets**, not Pages. Pages is not being shut down, but Cloudflare steers new projects to Workers and ships new features there, so Workers is the stable choice for a multi-year base. Everything this plan needs is available today:
+
+| Need | Workers feature |
+|---|---|
+| SPA fallback | `assets.not_found_handling: "single-page-application"` |
+| Code only on the API | `assets.run_worker_first: ["/api/*"]`; every other path is served from assets without invoking the Worker (free, no CPU) |
+| Security headers | `_headers` file in the assets directory |
+| Secrets | `wrangler secret put` |
+| Previews | `wrangler versions upload` gives a preview URL per version without touching production |
+| Rollback | `wrangler rollback` / gradual deployments between versions |
+| Runtime pinning | `compatibility_date` fixed in `wrangler.jsonc`, bumped deliberately |
+
+Pitfall to test: a path missing from `run_worker_first` falls back to `index.html` instead of reaching the Worker. Only `/api/*` needs the Worker, and an E2E test asserts that `/api/v1/livez`-style misses return problem JSON, not HTML.
+
+### 3.2 Why React
+
+Weighed against Vue, Svelte 5 and SolidJS for stability, security and a multi-year life:
+
+| Criterion | React | Vue | Svelte | Solid |
+|---|---|---|---|---|
+| Maturity and governance | Highest; largest user base | High | Medium | Low (meta-framework still moving) |
+| Libraries this plan needs (Paddle, WebAuthn, React Aria, TanStack) | All first-class | Most | Fewer | Fewest |
+| Hiring and long-term maintenance | Largest pool by far | Good | Small | Very small |
+| Performance | Good enough for an authenticated SPA within the 150 KB budget | Good | Best | Best |
+
+Decision: **React 19 as a pure client-side SPA**. The serious React vulnerabilities of recent years (the 2025 Server Components remote code execution) live in server rendering, which this design does not run: the Worker only proxies, and no React code executes on the server. This keeps React's ecosystem and removes its largest attack surface. Vue is the fallback if the team prefers it; the architecture (§4) does not depend on the framework except in `src/core/ui` and routes.
 
 ---
 
@@ -100,9 +125,9 @@ Cloudflare now recommends Workers with static assets for new projects and focuse
 ### 4.1 Request flow
 
 ```
-Browser ──HTTPS──▶ app.example.com (Cloudflare Pages)
+Browser ──HTTPS──▶ app.example.com (Cloudflare Worker + static assets)
                      ├─ /*        static assets from the edge (SPA fallback to index.html)
-                     └─ /api/*    Pages Function proxy
+                     └─ /api/*    Worker proxy (run_worker_first)
                                     │ + CF-Access-Client-Id/Secret
                                     │ forwards Cookie, Origin, Sec-Fetch-*, Sec-GPC,
                                     │ Accept-Language, Content-Type, Idempotency-Key, x-turnstile-token
@@ -118,15 +143,13 @@ Browser ──HTTPS──▶ app.example.com (Cloudflare Pages)
 .
 ├── PLAN.md
 ├── package.json, pnpm-lock.yaml, tsconfig.json, biome.json, vite.config.ts
+├── wrangler.jsonc               assets dir, SPA fallback, run_worker_first, compatibility_date
 ├── openapi.json                 pinned copy of the backend contract (see §8.2)
 ├── public/
 │   ├── _headers                 CSP, security headers, cache rules for assets
-│   ├── _routes.json             Functions only on /api/*
 │   └── .well-known/security.txt
-├── functions/
-│   └── api/[[path]].ts          adapter → src/edge/proxy.ts
 ├── src/
-│   ├── edge/                    proxy (runs on Cloudflare, no DOM)
+│   ├── edge/                    worker.ts + proxy (runs on Cloudflare, no DOM)
 │   ├── core/                    upstream-owned
 │   │   ├── api/                 generated types, client, problem handling, manual.ts
 │   │   ├── auth/                session query, guards, MFA, step-up, passkeys, OIDC
@@ -247,10 +270,10 @@ General (name, MFA and device-bound requirements), members (role change, remove)
 
 Rules, all fail-closed:
 
-1. Only `/api/*` reaches the Function (`_routes.json`); static assets never invoke it.
+1. Only `/api/*` reaches the Worker (`run_worker_first`); static assets never invoke it.
 2. Target URL: `ORIGIN_URL` (for example `https://origin.example.com`) + original path and query. The host is fixed by config and never taken from the request (no SSRF).
-3. Request headers: copy an **allowlist** (`cookie`, `content-type`, `accept`, `accept-language`, `origin`, `sec-fetch-site`, `sec-fetch-mode`, `sec-fetch-dest`, `sec-gpc`, `idempotency-key`, `if-none-match`, `x-turnstile-token`, `user-agent`). `authorization` is **dropped**: API-key clients use `api.example.com`, never the browser origin. Drop any incoming `cf-access-*`. Add `CF-Access-Client-Id` and `CF-Access-Client-Secret` from Pages secrets.
-4. Leave `CF-Connecting-IP` alone: the origin is in the same zone, so Cloudflare sets it to the visitor IP. A deploy check (§8.3) fails if the origin host is not in the zone of the Pages custom domain.
+3. Request headers: copy an **allowlist** (`cookie`, `content-type`, `accept`, `accept-language`, `origin`, `sec-fetch-site`, `sec-fetch-mode`, `sec-fetch-dest`, `sec-gpc`, `idempotency-key`, `if-none-match`, `x-turnstile-token`, `user-agent`). `authorization` is **dropped**: API-key clients use `api.example.com`, never the browser origin. Drop any incoming `cf-access-*`. Add `CF-Access-Client-Id` and `CF-Access-Client-Secret` from Worker secrets.
+4. Leave `CF-Connecting-IP` alone: the origin is in the same zone, so Cloudflare sets it to the visitor IP. A deploy check (§8.3) fails if the origin host is not in the zone of the Worker custom domain.
 5. Response: stream the body; pass `set-cookie` (all values), `content-type`, `cache-control`, `retry-after`, `etag`, `x-request-id`, `ratelimit*`. No caching at the edge.
 6. Webhooks (`/api/v1/webhooks/*`) are **not** proxied from the browser origin: Paddle and Resend should target a dedicated hostname. The proxy answers `404` for them, so a misconfigured provider fails loudly.
 7. Errors reaching the origin become a `502` RFC 9457 problem (`/problems/unavailable`) so the client handler stays uniform.
@@ -315,7 +338,7 @@ Preview deploys are protected with Cloudflare Access so unreleased UI is not pub
 | Script | Does |
 |---|---|
 | `pnpm dev` | Vite with `/api` → `http://localhost:8080` (Origin preserved) |
-| `pnpm dev:edge` | `wrangler pages dev` to run the real proxy locally |
+| `pnpm preview` | `vite preview` of the production build with the Worker in workerd |
 | `pnpm api:gen` | `openapi-typescript openapi.json -o src/core/api/schema.d.ts` |
 | `pnpm check` | Biome, `tsc --noEmit`, Vitest |
 | `pnpm e2e` | Playwright against `e2e/compose.yaml` (backend image + Postgres) |
@@ -342,17 +365,17 @@ Preview deploys are protected with Cloudflare Access so unreleased UI is not pub
 
 ### 8.4 Deploy
 
-- **Direct Upload from CI** with `wrangler pages deploy dist` instead of Pages Git integration, so only builds that passed every gate reach Cloudflare and the API token stays in GitHub environments.
-- Branch `main` → production; tags or a `staging` branch → staging project; PRs → preview with mocks.
-- Pages secrets: `ORIGIN_URL`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`. Public build vars: `VITE_PADDLE_CLIENT_TOKEN`, `VITE_PADDLE_ENVIRONMENT`, `VITE_TURNSTILE_SITE_KEY`, `VITE_PRODUCT_NAME`.
-- Rollback: Pages "rollback to deployment" in one click; the backend contract is versioned so an older frontend keeps working within `/api/v1`.
+- **Deploy from CI** with `wrangler deploy` (not Workers Builds / Git integration), so only builds that passed every gate reach Cloudflare and the API token stays in GitHub environments.
+- Branch `main` → production; tags or a `staging` branch → staging project; PRs → `wrangler versions upload` preview URL with mocks.
+- Worker secrets: `ORIGIN_URL`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`. Public build vars: `VITE_PADDLE_CLIENT_TOKEN`, `VITE_PADDLE_ENVIRONMENT`, `VITE_TURNSTILE_SITE_KEY`, `VITE_PRODUCT_NAME`.
+- Rollback: `wrangler rollback` to the previous version; the backend contract is versioned so an older frontend keeps working within `/api/v1`.
 
 ### 8.5 Cloudflare setup checklist
 
-1. Pages project with custom domain `app.example.com` (same zone as `origin.example.com`).
+1. Worker with custom domain `app.example.com` (same zone as `origin.example.com`).
 2. Access service token for the proxy, added to the `origin.example.com` Access application policy.
 3. Backend `APP_PUBLIC_ORIGIN=https://app.example.com`.
-4. Paddle and Resend webhooks pointed at a webhook hostname routed by the tunnel (not through Pages).
+4. Paddle and Resend webhooks pointed at a webhook hostname routed by the tunnel (not through the frontend Worker).
 5. Google OAuth redirect URI `https://app.example.com/auth/callback/google`.
 6. Turnstile widget for `app.example.com` (and staging).
 7. WAF and rate limiting rules on `app.example.com/api/*`, as the backend plan expects at the edge.
@@ -385,10 +408,10 @@ Each phase ends with green CI and a tagged release.
 ### Phase 1 — Foundation
 - Vite + React + TS strict, Biome, Tailwind tokens, React Aria base components
 - TanStack Router + Query, problem handling, `openapi-fetch` client, `api:gen`, `manual.ts`
-- Edge proxy + `_routes.json` + `_headers`, workerd tests
+- Worker proxy + `wrangler.jsonc` + `_headers`, workerd tests
 - Local dev against the backend in Docker; CI with all PR gates; Direct Upload deploy
 
-Exit: on staging, `GET /api/v1/me` through the Pages proxy returns `401` problem JSON, and the backend logs show the visitor IP.
+Exit: on staging, `GET /api/v1/me` through the Worker proxy returns `401` problem JSON, and the backend logs show the visitor IP.
 
 ### Phase 2 — Authentication
 - Sign-up, verify email, sign-in (password, magic link), forgot/reset, logout across tabs
@@ -417,7 +440,7 @@ Exit: GPC set in the browser shows as withdrawn consent; export downloads and er
 ### Phase 6 — Developer experience and hardening
 - `src/app/` example product module (notes, mirroring backend `modules/_template`)
 - Guides in `docs/`: add a screen, upgrade from upstream, deploy, Cloudflare setup
-- Lighthouse and bundle budgets enforced, CSP violation test, Pages vs Workers static assets decision revisited
+- Lighthouse and bundle budgets enforced, CSP violation test
 
 Exit: a new screen calling a new backend module is added in under 30 minutes using only the guide.
 
@@ -428,7 +451,8 @@ Exit: a new screen calling a new backend module is added in under 30 minutes usi
 | Topic | Decision |
 |---|---|
 | Rendering | Static SPA; no SSR (every screen is authenticated or trivially static) |
-| Hosting | Cloudflare Pages + Pages Function proxy, portable to Workers static assets |
+| Hosting | Cloudflare Workers with static assets; Worker runs only on `/api/*` |
+| Framework | React 19, client-only SPA, no Server Components |
 | API origin | Same origin `/api`, proxied to `origin.example.com` in the same zone |
 | Auth | Backend cookie only; frontend holds no credentials |
 | Contract | `openapi.json` pinned to a backend tag; types generated and diffed in CI |
@@ -440,12 +464,13 @@ Exit: a new screen calling a new backend module is added in under 30 minutes usi
 1. Is a marketing/landing site part of this repo (prerendered pages) or separate?
 2. Which OIDC providers besides Google at launch?
 3. Should staging exist from phase 1 (needed for the phase 1 exit criterion)?
-4. Pages or Workers static assets: confirm Pages given Cloudflare's current recommendation.
 
 ## 14. References
 
 - Backend: `README.md`, `PLAN.md`, `crates/kernel/src/http.rs`, `modules/identity/src/{cookies,service,oidc}.rs`, `deploy/cloudflared/config.yaml`, `openapi.json`
 - Cloudflare HTTP request headers (CF-Connecting-IP on Worker subrequests) — https://developers.cloudflare.com/fundamentals/reference/http-request-headers/
 - Workers vs Pages compatibility matrix — https://developers.cloudflare.com/workers/static-assets/compatibility-matrix
+- Workers static assets routing — https://developers.cloudflare.com/workers/static-assets/routing/worker-script/
+- Wrangler configuration — https://developers.cloudflare.com/workers/wrangler/configuration/
 - Migrate from Pages to Workers — https://developers.cloudflare.com/workers/static-assets/migrate-from-pages/
 - Paddle webhook signature verification — https://developer.paddle.com/webhooks/signature-verification
