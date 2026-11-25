@@ -1,0 +1,5 @@
+@theme {
+  --color-accent: light-dark(#4f46e5, #818cf8);
+  --color-accent-ink: light-dark(#ffffff, #0f1115);
+  --font-sans: system-ui, sans-serif;
+}

@@ -1,0 +1,18 @@
+@import "tailwindcss";
+@import "./app/theme.css";
+
+@theme {
+  --color-surface: light-dark(#ffffff, #0f1115);
+  --color-ink: light-dark(#111827, #f3f4f6);
+  --color-muted: light-dark(#6b7280, #9ca3af);
+  --color-line: light-dark(#e5e7eb, #262a33);
+  --color-danger: light-dark(#b91c1c, #f87171);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  @apply bg-surface font-sans text-ink antialiased;
+}

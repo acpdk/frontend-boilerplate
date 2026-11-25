@@ -10,7 +10,7 @@ Status: design approved for implementation. Research pass: 2026-11-25, against b
 
 | Goal | Definition of done |
 |---|---|
-| Reusable base | A new product adds screens in `src/app/` and `src/routes/(app)/` without editing core code |
+| Reusable base | A new product adds screens in `src/app/` and `(app)` route folders without editing core code |
 | Upgradable | Core updates arrive via `git merge upstream`; backend contract changes surface as TypeScript errors |
 | Complete | Every user-facing backend flow has a screen: sign-in methods, MFA, passkeys, organizations, roles, invitations, API keys, billing, privacy, audit |
 | Secure by default | No credentials in JavaScript, strict CSP, fail-closed proxy, no third-party scripts outside billing and challenge screens |
@@ -78,16 +78,18 @@ Small PRs to the backend, so the frontend needs no workarounds:
 4. SSE at `/api/v1/events` (backend PLAN §9.5). Until then the billing screen polls after checkout.
 5. A webhook hostname (`hooks.example.com`) in `deploy/cloudflared/config.yaml`, limited to `/api/v1/webhooks/*`. Providers cannot pass Access on `origin.`, and the frontend proxy refuses webhooks.
 6. A staging deployment with `APP_PUBLIC_ORIGIN=https://staging.example.com`.
+7. `Idempotency-Key` support (backend PLAN §9.5). The proxy already forwards the header; the client sends it once the backend honors it.
+8. A published backend image, so frontend CI can run end-to-end tests against the real API.
 
 ---
 
 ## 4. Technology Stack
 
-Exact versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. A release is adopted only when it is at least 14 days old, the same rule as the backend.
+Exact versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. A release is adopted only when it is at least 14 days old, and a new major version only when it is at least 60 days old. pnpm enforces the 14 days (`minimumReleaseAge`) and Renovate enforces both.
 
 | Concern | Choice |
 |---|---|
-| Language | TypeScript, strict |
+| Language | TypeScript 5.9, strict. TypeScript 7 (native compiler) is adopted once `openapi-typescript` supports it: TypeScript 7 has no JavaScript compiler API yet |
 | UI | React 19, client-only |
 | Build | Vite with `@cloudflare/vite-plugin` (the dev server runs the Worker in workerd) |
 | Hosting | Cloudflare Workers with static assets |
@@ -96,15 +98,15 @@ Exact versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. A rel
 | API client | `openapi-typescript` (types) + `openapi-fetch` (runtime) |
 | Styling | Tailwind CSS v4, design tokens as CSS variables |
 | Accessible primitives | React Aria Components |
-| i18n | Paraglide JS (compiled, typed message functions) |
+| i18n | Typed message modules per locale (`satisfies` the English shape), no library. A missing key is a type error, there is no build-time network access, and other locales load lazily |
 | Passkeys | Native `PublicKeyCredential.parseCreationOptionsFromJSON` / `parseRequestOptionsFromJSON` and `toJSON()` |
 | Billing | `@paddle/paddle-js` |
 | Bot challenge | Turnstile script, explicit render |
 | Lint and format | Biome |
 | Unit and component tests | Vitest, Testing Library, MSW |
-| Worker tests | `@cloudflare/vitest-pool-workers` |
+| Worker tests | Vitest in Node. The proxy uses only web-standard APIs, so it runs unchanged in Node and workerd; workerd itself is exercised by `pnpm dev` and `pnpm preview` |
 | End-to-end and accessibility | Playwright with `axe-core`, virtual WebAuthn authenticator |
-| Package manager | pnpm with `minimumReleaseAge` and `onlyBuiltDependencies` |
+| Package manager | pnpm 12 with `minimumReleaseAge`, `trustPolicy: no-downgrade`, `strictDepBuilds` and an `allowBuilds` list (`esbuild`, `workerd`) |
 | Tool runtime | Node.js active LTS pinned in `.nvmrc` and `engines` |
 | Dependency updates | Renovate, 14-day minimum release age, weekly grouped PRs, no automerge for runtime packages |
 
@@ -152,14 +154,13 @@ Browser ──HTTPS──▶ app.example.com  (Worker with static assets)
 ├── tsconfig.json
 ├── biome.json
 ├── vite.config.ts
-├── wrangler.jsonc
-├── playwright.config.ts
+├── vitest.config.ts
+├── wrangler.json                 development defaults, env.staging, env.production
+├── pnpm-workspace.yaml           supply-chain settings
 ├── renovate.json
-├── openapi.json                  backend contract, pinned to a backend tag
-├── openapi.lock                  backend tag and SHA-256 of openapi.json
-├── messages/
-│   ├── en.json
-│   └── es.json
+├── openapi.json                  backend contract
+├── openapi.lock                  backend commit and SHA-256 of openapi.json
+├── scripts/                      size budget, same-zone check
 ├── public/
 │   ├── _headers
 │   └── .well-known/security.txt
@@ -178,7 +179,7 @@ Browser ──HTTPS──▶ app.example.com  (Worker with static assets)
 │   │   ├── billing/              entitlements, Paddle loader, upgrade dialog
 │   │   ├── challenge/            Turnstile
 │   │   ├── passkeys/             WebAuthn ceremonies
-│   │   ├── i18n/                 locale detection and sync
+│   │   ├── i18n/                 en.ts, es.ts, locale detection
 │   │   └── ui/                   Button, Field, Dialog, Table, Toast, Layout
 │   ├── features/                 upstream-owned screens, one folder per backend module
 │   │   ├── auth/
@@ -188,10 +189,14 @@ Browser ──HTTPS──▶ app.example.com  (Worker with static assets)
 │   │   └── privacy/
 │   ├── routes/
 │   │   ├── __root.tsx
-│   │   ├── (core)/               upstream-owned route files, thin, render features
-│   │   └── (app)/                product-owned route files
+│   │   ├── (core)/               public upstream routes (sign-in, email links)
+│   │   ├── _authenticated.tsx    session guard and app layout
+│   │   └── _authenticated/
+│   │       ├── (core)/           signed-in upstream routes
+│   │       └── (app)/            signed-in product routes
 │   └── app/                      product-owned code
-│       ├── product.ts            name, navigation, required features
+│       ├── product.ts            name and navigation
+│       ├── messages/             product messages, en.ts and es.ts
 │       ├── features/
 │       └── theme.css
 ├── e2e/
@@ -217,7 +222,7 @@ features/orgs/
 Route files only bind a URL to a feature component and its loader:
 
 ```tsx
-export const Route = createFileRoute("/(core)/o/$orgId/settings/members")({
+export const Route = createFileRoute("/_authenticated/(core)/o/$orgId/settings/members")({
   loader: ({ context, params }) => context.queryClient.ensureQueryData(membersQuery(params.orgId)),
   component: MembersPage,
 });
@@ -239,18 +244,17 @@ The only extension point, deliberately small, like the backend `Module` trait:
 
 ```ts
 export const product: Product = {
-  name: "Example",
-  navigation: [{ to: "/o/$orgId/notes", label: m.notes_nav, permission: "notes.read" }],
-  requiredFeatures: ["notes"],
+  name: "product_name",
+  navigation: [{ to: "/", label: "product_nav_home" }],
 };
 ```
 
-`core` reads it to build the navigation and plan gates. Product routes live in `src/routes/(app)/`, product code in `src/app/`, product messages under keys prefixed with the product name.
+`core` reads it to build the navigation and plan gates. Labels are message keys, so navigation is translated. Product routes live in `(app)` folders, product code in `src/app/`, product messages in `src/app/messages/` under keys prefixed with `product_`. Route groups do not merge across folders, so signed-in product routes must sit under `_authenticated/` to inherit the guard.
 
 ### 5.5 Upgrade model
 
 - This repository is the `upstream` remote of product repositories.
-- Upstream never edits `src/app/`, `src/routes/(app)/`, `src/app/theme.css` or product message keys, so merges do not conflict.
+- Upstream never edits `src/app/` or any `(app)` route folder after the first release, so merges do not conflict.
 - `openapi.json` follows a backend tag. Upgrading the backend means replacing it, running `pnpm api`, and fixing type errors.
 - `CHANGELOG.md` lists breaking changes to `core` exports with a migration note.
 
@@ -260,22 +264,23 @@ export const product: Product = {
 
 ### 6.1 Configuration
 
-```jsonc
+`wrangler.json` holds development defaults at the top level and one block per deployed environment. The Vite plugin sets the assets directory and selects the environment from `CLOUDFLARE_ENV` at build time.
+
+```json
 {
-  "name": "frontend",
+  "name": "app",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
-  "assets": {
-    "directory": "dist/client",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
-  },
-  "routes": [{ "pattern": "app.example.com", "custom_domain": true }],
-  "vars": { "ORIGIN_URL": "https://origin.example.com" }
+  "assets": { "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "vars": { "ORIGIN_URL": "http://localhost:8080" },
+  "env": {
+    "staging": { "routes": [{ "pattern": "staging.example.com", "custom_domain": true }], "vars": { "ORIGIN_URL": "https://origin-staging.example.com" } },
+    "production": { "routes": [{ "pattern": "app.example.com", "custom_domain": true }], "vars": { "ORIGIN_URL": "https://origin.example.com" } }
+  }
 }
 ```
 
-Secrets: `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`.
+Secrets: `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` (`.dev.vars` locally).
 
 ### 6.2 Proxy
 
@@ -364,11 +369,11 @@ One `Problem` error built from `application/problem+json`, handled once in the q
 | `invalid-request`, `conflict` | Show `detail` on the form |
 | other | Generic error with `x-request-id` |
 
-Every create mutation sends an `Idempotency-Key` generated per submit, so retries never duplicate effects.
+Once the backend honors `Idempotency-Key` (§3.1), every create mutation sends one generated per submit, so retries never duplicate effects.
 
 ### 7.4 Forms
 
-One pattern: a native `<form>` with HTML constraints, `FormData` read in the submit handler, a mutation, and server `detail` shown under the form. Messages come from Paraglide.
+One pattern: a native `<form>` with HTML constraints, `FormData` read in the submit handler, a mutation, and server `detail` shown under the form. Messages come from the typed message modules.
 
 ### 7.5 Billing
 
@@ -449,7 +454,7 @@ Cookies, the CSRF check and the WebAuthn RP id all depend on `APP_PUBLIC_ORIGIN`
 | Worker | Vitest in workerd | Header allowlists, refused paths, secrets, error shape |
 | End to end | Playwright against the real backend | Sign-up → verify → sign-in → TOTP → passkey → invite → role change → checkout (Paddle mocked) → export → erasure |
 | Accessibility | axe in every E2E route | WCAG 2.2 AA |
-| Budgets | `size-limit`, Lighthouse CI | 150 KB initial JS, performance ≥ 95 on sign-in |
+| Budgets | `scripts/size-budget.ts` (gzip of every script `index.html` loads), Lighthouse CI | 150 KB initial JS, performance ≥ 95 on sign-in |
 
 ---
 
@@ -462,8 +467,10 @@ Cookies, the CSRF check and the WebAuthn RP id all depend on `APP_PUBLIC_ORIGIN`
 | `pnpm dev` | Vite with the Worker in workerd, proxying to the local backend |
 | `pnpm api` | Regenerates `src/core/api/schema.d.ts` from `openapi.json` |
 | `pnpm check` | Biome, `tsc`, Vitest |
-| `pnpm e2e` | Playwright with `e2e/compose.yaml` |
 | `pnpm build` | Production build and size budget |
+| `pnpm preview` | Production build served by workerd with the real `_headers` |
+| `pnpm check-zone` | Same-zone check against the built configuration |
+| `pnpm e2e` | Playwright with `e2e/compose.yaml` (phase 2) |
 
 ### 11.2 Pipeline
 
@@ -492,11 +499,18 @@ Each phase ends with green CI and a tagged release.
 
 ### Phase 1 — Foundation
 - Scaffold, strict tooling, Renovate, CI and deploy workflows
-- Worker proxy with tests, `wrangler.jsonc`, `_headers`
+- Worker proxy with tests, `wrangler.json`, `_headers`
 - API client, problem handling, router, query client, i18n, base UI and layout
 - Local development against the backend in Docker
 
 Exit: on staging, `GET /api/v1/me` through the Worker returns a `401` problem, and the backend sees the visitor IP.
+
+Status: done locally. Verified against the real backend (PostgreSQL 18) through the Worker in workerd, in development and in the production build: redirect to sign-in, wrong password message, sign-in, `HttpOnly` session cookie unreadable from JavaScript, CSRF check passing through the proxy, sign-out, English and Spanish, and zero CSP or Trusted Types violations. 22 unit tests. Implementation notes:
+- Initial JavaScript is 120 KB gzip; React Aria is the largest part.
+- React Aria injects one `<style>` element for press handling. The CSP allows it by hash instead of `'unsafe-inline'`.
+- A session lost while signed in triggers a full navigation to sign-in, which also drops every cached response. The first load uses a router redirect instead.
+- Staging verification needs real Cloudflare credentials and the backend changes in §3.1.
+- End-to-end tests in CI wait for a published backend image (§3.1); the flows above were run by hand with Playwright.
 
 ### Phase 2 — Authentication and account
 - Sign-up, email verification, sign-in with password, magic link, passkeys and OIDC
