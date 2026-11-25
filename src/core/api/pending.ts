@@ -126,3 +126,5 @@ export const checkout = (value: unknown): Checkout => {
   }
   return { customData: { ...customData }, customerId: typeof customerId === "string" ? customerId : undefined };
 };
+
+export const erasureDueAt = (value: unknown): string => text(value, "due_at");

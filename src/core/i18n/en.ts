@@ -235,6 +235,34 @@ export const en = {
   billing_manage: "Manage subscription",
   billing_upgrade_needed: "Your current plan does not include this feature.",
   billing_see_plans: "See plans",
+  settings_privacy: "Privacy",
+  org_tab_data: "Data",
+  privacy_consents_title: "Your choices",
+  privacy_consents_description: "Choose how we may use your data. You can change this at any time.",
+  privacy_purpose_marketing_email: "Product news and offers by email",
+  privacy_purpose_product_analytics: "Usage analytics to improve the product",
+  privacy_purpose_personalized_ads: "Personalized advertising",
+  privacy_gpc_on: "Your browser sends Global Privacy Control, so we do not sell or share your data for advertising.",
+  privacy_withdrawn_by_gpc: "Turned off by Global Privacy Control",
+  privacy_export_title: "Download your data",
+  privacy_export_description: "We prepare a file with all your personal data. It stays available for 7 days.",
+  privacy_export_request: "Request export",
+  privacy_exports_list: "Data exports",
+  privacy_export_requested: (date: string) => `Requested ${date}`,
+  privacy_export_pending: "Preparing…",
+  privacy_export_ready: (date: string) => `Ready until ${date}`,
+  privacy_export_unavailable: "No longer available",
+  privacy_org_export_title: "Export organization data",
+  privacy_org_export_description:
+    "A machine-readable copy of everything this organization stores, to keep or to move to another service.",
+  privacy_erasure_title: "Delete your account",
+  privacy_erasure_description:
+    "Your account and personal data are deleted 14 days after you ask. You can cancel until then.",
+  privacy_erasure_schedule: "Delete my account",
+  privacy_erasure_confirm:
+    "Your account will be deleted in 14 days. Organizations you own alone must be transferred or deleted first.",
+  privacy_erasure_scheduled: (date: string) => `Your account will be deleted on ${date}.`,
+  privacy_erasure_cancel: "Keep my account",
 };
 
 export type CoreMessages = typeof en;

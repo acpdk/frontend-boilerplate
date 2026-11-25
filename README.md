@@ -52,7 +52,8 @@ Running against the production build also checks the CSP: any violation fails th
 2. Add the component in `src/features/<feature>/` (core) or `src/app/features/<feature>/` (product).
 3. Add a route file. Product pages go under `src/routes/_authenticated/o/$orgId/(app)/`, so they get the session guard and the active organization (`useOrg()` returns it with `can(permission)`).
 4. Add messages to every locale file. A missing translation is a type error.
-5. Product navigation lives in `src/app/product.ts`.
+5. Product navigation, plan feature labels and the privacy policy version live in `src/app/product.ts`.
+6. Gate paid features with `<RequireFeature feature="...">` and optional tracking with `useConsent("product_analytics")`.
 
 ## Upgrading the backend contract
 

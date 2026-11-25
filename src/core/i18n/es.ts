@@ -238,4 +238,33 @@ export const es: CoreMessages = {
   billing_manage: "Gestionar suscripción",
   billing_upgrade_needed: "Tu plan actual no incluye esta función.",
   billing_see_plans: "Ver planes",
+  settings_privacy: "Privacidad",
+  org_tab_data: "Datos",
+  privacy_consents_title: "Tus preferencias",
+  privacy_consents_description: "Elige cómo podemos usar tus datos. Puedes cambiarlo cuando quieras.",
+  privacy_purpose_marketing_email: "Novedades y ofertas por correo",
+  privacy_purpose_product_analytics: "Analítica de uso para mejorar el producto",
+  privacy_purpose_personalized_ads: "Publicidad personalizada",
+  privacy_gpc_on:
+    "Tu navegador envía Global Privacy Control, así que no vendemos ni compartimos tus datos para publicidad.",
+  privacy_withdrawn_by_gpc: "Desactivado por Global Privacy Control",
+  privacy_export_title: "Descarga tus datos",
+  privacy_export_description: "Preparamos un archivo con todos tus datos personales. Está disponible durante 7 días.",
+  privacy_export_request: "Solicitar exportación",
+  privacy_exports_list: "Exportaciones de datos",
+  privacy_export_requested: (date: string) => `Solicitada el ${date}`,
+  privacy_export_pending: "Preparando…",
+  privacy_export_ready: (date: string) => `Disponible hasta el ${date}`,
+  privacy_export_unavailable: "Ya no está disponible",
+  privacy_org_export_title: "Exportar los datos de la organización",
+  privacy_org_export_description:
+    "Una copia legible por máquina de todo lo que guarda esta organización, para conservarla o llevarla a otro servicio.",
+  privacy_erasure_title: "Eliminar tu cuenta",
+  privacy_erasure_description:
+    "Tu cuenta y tus datos personales se eliminan 14 días después de pedirlo. Puedes cancelarlo hasta entonces.",
+  privacy_erasure_schedule: "Eliminar mi cuenta",
+  privacy_erasure_confirm:
+    "Tu cuenta se eliminará en 14 días. Las organizaciones de las que eres el único propietario deben transferirse o eliminarse antes.",
+  privacy_erasure_scheduled: (date: string) => `Tu cuenta se eliminará el ${date}.`,
+  privacy_erasure_cancel: "Conservar mi cuenta",
 };

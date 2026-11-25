@@ -23,6 +23,7 @@ import { Route as AuthenticatedcoreSettingsRouteImport } from './routes/_authent
 import { Route as AuthenticatedOOrgIdRouteImport } from './routes/_authenticated/o/$orgId'
 import { Route as coreAuthCallbackProviderRouteImport } from './routes/(core)/auth/callback/$provider'
 import { Route as AuthenticatedcoreSettingsIndexRouteImport } from './routes/_authenticated/(core)/settings/index'
+import { Route as AuthenticatedcoreSettingsPrivacyRouteImport } from './routes/_authenticated/(core)/settings/privacy'
 import { Route as AuthenticatedcoreSettingsProfileRouteImport } from './routes/_authenticated/(core)/settings/profile'
 import { Route as AuthenticatedcoreSettingsSecurityRouteImport } from './routes/_authenticated/(core)/settings/security'
 import { Route as AuthenticatedOOrgIdappIndexRouteImport } from './routes/_authenticated/o/$orgId/(app)/index'
@@ -31,6 +32,7 @@ import { Route as AuthenticatedOOrgIdcoreSettingsIndexRouteImport } from './rout
 import { Route as AuthenticatedOOrgIdcoreSettingsApiKeysRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/api-keys'
 import { Route as AuthenticatedOOrgIdcoreSettingsAuditLogRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/audit-log'
 import { Route as AuthenticatedOOrgIdcoreSettingsBillingRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/billing'
+import { Route as AuthenticatedOOrgIdcoreSettingsDataRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/data'
 import { Route as AuthenticatedOOrgIdcoreSettingsGeneralRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/general'
 import { Route as AuthenticatedOOrgIdcoreSettingsMembersRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/members'
 import { Route as AuthenticatedOOrgIdcoreSettingsRolesRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/roles'
@@ -107,6 +109,12 @@ const AuthenticatedcoreSettingsIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedcoreSettingsRoute,
   } as any)
+const AuthenticatedcoreSettingsPrivacyRoute =
+  AuthenticatedcoreSettingsPrivacyRouteImport.update({
+    id: '/privacy',
+    path: '/privacy',
+    getParentRoute: () => AuthenticatedcoreSettingsRoute,
+  } as any)
 const AuthenticatedcoreSettingsProfileRoute =
   AuthenticatedcoreSettingsProfileRouteImport.update({
     id: '/profile',
@@ -155,6 +163,12 @@ const AuthenticatedOOrgIdcoreSettingsBillingRoute =
     path: '/billing',
     getParentRoute: () => AuthenticatedOOrgIdcoreSettingsRoute,
   } as any)
+const AuthenticatedOOrgIdcoreSettingsDataRoute =
+  AuthenticatedOOrgIdcoreSettingsDataRouteImport.update({
+    id: '/data',
+    path: '/data',
+    getParentRoute: () => AuthenticatedOOrgIdcoreSettingsRoute,
+  } as any)
 const AuthenticatedOOrgIdcoreSettingsGeneralRoute =
   AuthenticatedOOrgIdcoreSettingsGeneralRouteImport.update({
     id: '/general',
@@ -187,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedcoreSettingsRouteWithChildren
   '/o/$orgId': typeof AuthenticatedOOrgIdRouteWithChildren
   '/auth/callback/$provider': typeof coreAuthCallbackProviderRoute
+  '/settings/privacy': typeof AuthenticatedcoreSettingsPrivacyRoute
   '/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
   '/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
   '/settings/': typeof AuthenticatedcoreSettingsIndexRoute
@@ -195,6 +210,7 @@ export interface FileRoutesByFullPath {
   '/o/$orgId/settings/api-keys': typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
   '/o/$orgId/settings/audit-log': typeof AuthenticatedOOrgIdcoreSettingsAuditLogRoute
   '/o/$orgId/settings/billing': typeof AuthenticatedOOrgIdcoreSettingsBillingRoute
+  '/o/$orgId/settings/data': typeof AuthenticatedOOrgIdcoreSettingsDataRoute
   '/o/$orgId/settings/general': typeof AuthenticatedOOrgIdcoreSettingsGeneralRoute
   '/o/$orgId/settings/members': typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
   '/o/$orgId/settings/roles': typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
@@ -211,6 +227,7 @@ export interface FileRoutesByTo {
   '/verify-email': typeof coreVerifyEmailRoute
   '/': typeof AuthenticatedcoreIndexRoute
   '/auth/callback/$provider': typeof coreAuthCallbackProviderRoute
+  '/settings/privacy': typeof AuthenticatedcoreSettingsPrivacyRoute
   '/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
   '/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
   '/settings': typeof AuthenticatedcoreSettingsIndexRoute
@@ -218,6 +235,7 @@ export interface FileRoutesByTo {
   '/o/$orgId/settings/api-keys': typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
   '/o/$orgId/settings/audit-log': typeof AuthenticatedOOrgIdcoreSettingsAuditLogRoute
   '/o/$orgId/settings/billing': typeof AuthenticatedOOrgIdcoreSettingsBillingRoute
+  '/o/$orgId/settings/data': typeof AuthenticatedOOrgIdcoreSettingsDataRoute
   '/o/$orgId/settings/general': typeof AuthenticatedOOrgIdcoreSettingsGeneralRoute
   '/o/$orgId/settings/members': typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
   '/o/$orgId/settings/roles': typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
@@ -238,6 +256,7 @@ export interface FileRoutesById {
   '/_authenticated/o/$orgId': typeof AuthenticatedOOrgIdRouteWithChildren
   '/_authenticated/(core)/': typeof AuthenticatedcoreIndexRoute
   '/(core)/auth/callback/$provider': typeof coreAuthCallbackProviderRoute
+  '/_authenticated/(core)/settings/privacy': typeof AuthenticatedcoreSettingsPrivacyRoute
   '/_authenticated/(core)/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
   '/_authenticated/(core)/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
   '/_authenticated/(core)/settings/': typeof AuthenticatedcoreSettingsIndexRoute
@@ -246,6 +265,7 @@ export interface FileRoutesById {
   '/_authenticated/o/$orgId/(core)/settings/api-keys': typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
   '/_authenticated/o/$orgId/(core)/settings/audit-log': typeof AuthenticatedOOrgIdcoreSettingsAuditLogRoute
   '/_authenticated/o/$orgId/(core)/settings/billing': typeof AuthenticatedOOrgIdcoreSettingsBillingRoute
+  '/_authenticated/o/$orgId/(core)/settings/data': typeof AuthenticatedOOrgIdcoreSettingsDataRoute
   '/_authenticated/o/$orgId/(core)/settings/general': typeof AuthenticatedOOrgIdcoreSettingsGeneralRoute
   '/_authenticated/o/$orgId/(core)/settings/members': typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
   '/_authenticated/o/$orgId/(core)/settings/roles': typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
@@ -266,6 +286,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/o/$orgId'
     | '/auth/callback/$provider'
+    | '/settings/privacy'
     | '/settings/profile'
     | '/settings/security'
     | '/settings/'
@@ -274,6 +295,7 @@ export interface FileRouteTypes {
     | '/o/$orgId/settings/api-keys'
     | '/o/$orgId/settings/audit-log'
     | '/o/$orgId/settings/billing'
+    | '/o/$orgId/settings/data'
     | '/o/$orgId/settings/general'
     | '/o/$orgId/settings/members'
     | '/o/$orgId/settings/roles'
@@ -290,6 +312,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/'
     | '/auth/callback/$provider'
+    | '/settings/privacy'
     | '/settings/profile'
     | '/settings/security'
     | '/settings'
@@ -297,6 +320,7 @@ export interface FileRouteTypes {
     | '/o/$orgId/settings/api-keys'
     | '/o/$orgId/settings/audit-log'
     | '/o/$orgId/settings/billing'
+    | '/o/$orgId/settings/data'
     | '/o/$orgId/settings/general'
     | '/o/$orgId/settings/members'
     | '/o/$orgId/settings/roles'
@@ -316,6 +340,7 @@ export interface FileRouteTypes {
     | '/_authenticated/o/$orgId'
     | '/_authenticated/(core)/'
     | '/(core)/auth/callback/$provider'
+    | '/_authenticated/(core)/settings/privacy'
     | '/_authenticated/(core)/settings/profile'
     | '/_authenticated/(core)/settings/security'
     | '/_authenticated/(core)/settings/'
@@ -324,6 +349,7 @@ export interface FileRouteTypes {
     | '/_authenticated/o/$orgId/(core)/settings/api-keys'
     | '/_authenticated/o/$orgId/(core)/settings/audit-log'
     | '/_authenticated/o/$orgId/(core)/settings/billing'
+    | '/_authenticated/o/$orgId/(core)/settings/data'
     | '/_authenticated/o/$orgId/(core)/settings/general'
     | '/_authenticated/o/$orgId/(core)/settings/members'
     | '/_authenticated/o/$orgId/(core)/settings/roles'
@@ -443,6 +469,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedcoreSettingsIndexRouteImport
       parentRoute: typeof AuthenticatedcoreSettingsRoute
     }
+    '/_authenticated/(core)/settings/privacy': {
+      id: '/_authenticated/(core)/settings/privacy'
+      path: '/privacy'
+      fullPath: '/settings/privacy'
+      preLoaderRoute: typeof AuthenticatedcoreSettingsPrivacyRouteImport
+      parentRoute: typeof AuthenticatedcoreSettingsRoute
+    }
     '/_authenticated/(core)/settings/profile': {
       id: '/_authenticated/(core)/settings/profile'
       path: '/profile'
@@ -499,6 +532,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOOrgIdcoreSettingsBillingRouteImport
       parentRoute: typeof AuthenticatedOOrgIdcoreSettingsRoute
     }
+    '/_authenticated/o/$orgId/(core)/settings/data': {
+      id: '/_authenticated/o/$orgId/(core)/settings/data'
+      path: '/data'
+      fullPath: '/o/$orgId/settings/data'
+      preLoaderRoute: typeof AuthenticatedOOrgIdcoreSettingsDataRouteImport
+      parentRoute: typeof AuthenticatedOOrgIdcoreSettingsRoute
+    }
     '/_authenticated/o/$orgId/(core)/settings/general': {
       id: '/_authenticated/o/$orgId/(core)/settings/general'
       path: '/general'
@@ -524,6 +564,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedcoreSettingsRouteChildren {
+  AuthenticatedcoreSettingsPrivacyRoute: typeof AuthenticatedcoreSettingsPrivacyRoute
   AuthenticatedcoreSettingsProfileRoute: typeof AuthenticatedcoreSettingsProfileRoute
   AuthenticatedcoreSettingsSecurityRoute: typeof AuthenticatedcoreSettingsSecurityRoute
   AuthenticatedcoreSettingsIndexRoute: typeof AuthenticatedcoreSettingsIndexRoute
@@ -531,6 +572,8 @@ interface AuthenticatedcoreSettingsRouteChildren {
 
 const AuthenticatedcoreSettingsRouteChildren: AuthenticatedcoreSettingsRouteChildren =
   {
+    AuthenticatedcoreSettingsPrivacyRoute:
+      AuthenticatedcoreSettingsPrivacyRoute,
     AuthenticatedcoreSettingsProfileRoute:
       AuthenticatedcoreSettingsProfileRoute,
     AuthenticatedcoreSettingsSecurityRoute:
@@ -547,6 +590,7 @@ interface AuthenticatedOOrgIdcoreSettingsRouteChildren {
   AuthenticatedOOrgIdcoreSettingsApiKeysRoute: typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
   AuthenticatedOOrgIdcoreSettingsAuditLogRoute: typeof AuthenticatedOOrgIdcoreSettingsAuditLogRoute
   AuthenticatedOOrgIdcoreSettingsBillingRoute: typeof AuthenticatedOOrgIdcoreSettingsBillingRoute
+  AuthenticatedOOrgIdcoreSettingsDataRoute: typeof AuthenticatedOOrgIdcoreSettingsDataRoute
   AuthenticatedOOrgIdcoreSettingsGeneralRoute: typeof AuthenticatedOOrgIdcoreSettingsGeneralRoute
   AuthenticatedOOrgIdcoreSettingsMembersRoute: typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
   AuthenticatedOOrgIdcoreSettingsRolesRoute: typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
@@ -561,6 +605,8 @@ const AuthenticatedOOrgIdcoreSettingsRouteChildren: AuthenticatedOOrgIdcoreSetti
       AuthenticatedOOrgIdcoreSettingsAuditLogRoute,
     AuthenticatedOOrgIdcoreSettingsBillingRoute:
       AuthenticatedOOrgIdcoreSettingsBillingRoute,
+    AuthenticatedOOrgIdcoreSettingsDataRoute:
+      AuthenticatedOOrgIdcoreSettingsDataRoute,
     AuthenticatedOOrgIdcoreSettingsGeneralRoute:
       AuthenticatedOOrgIdcoreSettingsGeneralRoute,
     AuthenticatedOOrgIdcoreSettingsMembersRoute:

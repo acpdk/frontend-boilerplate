@@ -583,6 +583,14 @@ Status: done locally. An end-to-end test runs against the real backend and the p
 
 Exit: a browser with GPC shows the withdrawn purposes; export download and erasure cancellation work end to end.
 
+Status: done locally. Two end-to-end tests run against the real backend and the production build: consents granted in the UI survive a reload; the same browser then sends `Sec-GPC: 1`, which passes through the Worker proxy, and the backend withdraws the advertising consent (shown as "Turned off by Global Privacy Control") while analytics stays granted; personal and organization exports are requested, built by the backend job, downloaded and checked for the `backend-export-v1` format and the user's data; account deletion is scheduled with its date shown and then cancelled. The full suite (8 tests) passed three runs in a row. Implementation notes:
+- `privacyPolicyVersion` lives in `src/app/product.ts`; every consent change records it.
+- Consent checkboxes are uncontrolled and keyed by the server state, so a click shows at once and a rejected or GPC-overridden change snaps back to the server value.
+- Exports poll every 2 s only while one is pending. Downloads go through the API client, so the step-up dialog covers them, and are saved from a `Blob`.
+- The organization Data tab appears only for owners, matching the backend rule.
+- `useConsent(purpose)` is the hook products use to gate analytics or marketing code.
+- Initial JavaScript is 141.0 KB gzip.
+
 ### Phase 6 — Developer experience
 - Example product feature (`notes`) in `src/app/` against the backend `modules/_template`
 - Guides in `docs/`: add a screen, upgrade from upstream, deploy, Cloudflare setup

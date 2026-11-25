@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- Privacy settings: consents per purpose with Global Privacy Control, personal data export, account deletion with a grace period and cancellation.
+- Organization data export for owners.
+- `useConsent(purpose)` for products; `privacyPolicyVersion` in `src/app/product.ts`.
+- End-to-end tests for consents with GPC through the proxy, exports and deletion.
+
 ## 0.4.0
 
 - Billing page: plans from the backend catalog, localized prices from Paddle, Paddle checkout with the backend's `custom_data`, confirmation until the webhook lands, customer portal.

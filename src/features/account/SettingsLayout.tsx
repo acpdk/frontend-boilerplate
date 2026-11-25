@@ -4,6 +4,7 @@ import { m } from "#src/core/i18n/messages.ts";
 const tabs = [
   { to: "/settings/profile", label: () => m.settings_profile },
   { to: "/settings/security", label: () => m.settings_security },
+  { to: "/settings/privacy", label: () => m.settings_privacy },
 ] as const;
 
 export function SettingsLayout() {

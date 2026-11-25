@@ -10,4 +10,5 @@ export interface Product {
   name: MessageKey;
   navigation: readonly NavigationItem[];
   features?: Partial<Record<string, MessageKey>>;
+  privacyPolicyVersion: string;
 }

@@ -9,6 +9,7 @@ const tabs = [
   { to: "/o/$orgId/settings/billing", label: () => m.org_tab_billing, permission: BILLING_READ },
   { to: "/o/$orgId/settings/api-keys", label: () => m.org_tab_api_keys, permission: API_KEYS_MANAGE },
   { to: "/o/$orgId/settings/audit-log", label: () => m.org_tab_audit_log, permission: AUDIT_VIEW },
+  { to: "/o/$orgId/settings/data", label: () => m.org_tab_data, ownerOnly: true },
 ] as const;
 
 export function OrgSettingsLayout() {
@@ -18,7 +19,7 @@ export function OrgSettingsLayout() {
       <h1 className="text-2xl font-semibold">{m.org_settings_title(org.name)}</h1>
       <nav className="flex flex-wrap gap-4 border-b border-line">
         {tabs
-          .filter((tab) => !("permission" in tab) || can(tab.permission))
+          .filter((tab) => ("permission" in tab ? can(tab.permission) : !("ownerOnly" in tab) || org.owner))
           .map((tab) => (
             <Link
               key={tab.to}

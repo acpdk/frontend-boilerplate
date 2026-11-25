@@ -34,7 +34,7 @@ api.use({
   },
 });
 
-export function body<T>(result: { data?: T }): T {
+export function body<T>(result: { data?: T | undefined }): T {
   if (result.data === undefined) {
     throw new Error("Empty response");
   }
