@@ -120,6 +120,18 @@ Decision: **React 19 as a pure client-side SPA**. The serious React vulnerabilit
 
 ---
 
+### 3.3 Astro
+
+Astro (owned by Cloudflare since January 2026, still MIT and multi-host; Astro 6 runs its dev server on workerd and has built-in CSP) was evaluated as the base framework.
+
+| Option | Verdict |
+|---|---|
+| Astro SSR on Workers for the whole app | Rejected. It puts server code and the session cookie at the edge, adds a second hop (Worker → backend) to every page, and enlarges the attack surface the client-only design avoids |
+| Astro static + React islands for the app | Rejected. The app is one stateful screen tree (session, active org, query cache, step-up retry, Paddle). Islands on separate pages lose that state on every navigation; the workaround is a single `client:only` island, which is a SPA with an extra layer |
+| Astro for public pages (landing, pricing, legal, blog, docs) | **Recommended when a product needs them.** Static output, near-zero JS, good SEO, React components reusable |
+
+Decision: the boilerplate core stays a Vite + React SPA. A product that needs public content adds an optional `site/` Astro project (static output), deployed as its own Worker on `www.example.com`, or merged into the same assets directory with app routes kept by `run_worker_first`. The backend-fixed routes (`/verify-email`, `/auth/callback/*`, …) always belong to the SPA.
+
 ## 4. Architecture
 
 ### 4.1 Request flow
@@ -453,6 +465,7 @@ Exit: a new screen calling a new backend module is added in under 30 minutes usi
 | Rendering | Static SPA; no SSR (every screen is authenticated or trivially static) |
 | Hosting | Cloudflare Workers with static assets; Worker runs only on `/api/*` |
 | Framework | React 19, client-only SPA, no Server Components |
+| Public pages | Optional static Astro site, separate from the app |
 | API origin | Same origin `/api`, proxied to `origin.example.com` in the same zone |
 | Auth | Backend cookie only; frontend holds no credentials |
 | Contract | `openapi.json` pinned to a backend tag; types generated and diffed in CI |
@@ -461,7 +474,7 @@ Exit: a new screen calling a new backend module is added in under 30 minutes usi
 
 ## 13. Open questions
 
-1. Is a marketing/landing site part of this repo (prerendered pages) or separate?
+1. Marketing site: optional Astro `site/` (§3.3). Confirm whether the first product needs it and on which host (`www.` recommended).
 2. Which OIDC providers besides Google at launch?
 3. Should staging exist from phase 1 (needed for the phase 1 exit criterion)?
 
