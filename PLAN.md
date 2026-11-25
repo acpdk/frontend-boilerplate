@@ -68,26 +68,23 @@ These rules apply to every line in the repository. They mirror the backend.
 | Paddle checkout uses `checkout.custom_data` from `GET /orgs/{id}/billing` | Passed unchanged to Paddle.js |
 | Locales `en` and `es`; `PATCH /me` sets the locale | Same locales, kept in sync with the account |
 
-### 3.1 Backend changes requested
+### 3.1 Working with the backend as it is
 
-Small PRs to the backend, so the frontend needs no workarounds:
+The frontend conforms to the backend; it never requires a change to it and never modifies its repository. Every gap found in the backend is handled on this side:
 
-1. Response schemas for the 45 operations whose success body is untyped (`login`, `verify-email`, OIDC, passkey ceremonies, and others). Until merged, `src/core/api/pending.ts` holds the missing types and shrinks with each backend release.
-2. A schema for `Overview.checkout` (`custom_data`, `customer_id`).
-3. The aggregated `GET /me` promised in backend PLAN §9.5 (user, organizations, role, entitlements), replacing three startup requests with one.
-4. SSE at `/api/v1/events` (backend PLAN §9.5). Until then the billing screen polls after checkout.
-5. A webhook hostname (`hooks.example.com`) in `deploy/cloudflared/config.yaml`, limited to `/api/v1/webhooks/*`. Providers cannot pass Access on `origin.`, and the frontend proxy refuses webhooks.
-6. A staging deployment with `APP_PUBLIC_ORIGIN=https://staging.example.com`.
-7. `Idempotency-Key` support (backend PLAN §9.5). The proxy already forwards the header; the client sends it once the backend honors it.
-8. A published backend image, so frontend CI can run end-to-end tests against the real API.
-9. Unique `operationId`s. Five ids (`list`, `revoke`, `delete`, `update`, `create`) are shared by 17 operations, which makes generated types of one operation overwrite another's (for example `GET /auth/sessions` typed as passkeys). `pnpm api` assigns `<method> <path>` ids before generating until this is fixed.
-10. Discoverable passkeys at registration. `start_passkey_registration` sets `require_resident_key(false)`, but sign-in uses the discoverable flow, so security keys that honor the request cannot sign in. The frontend requests `residentKey: "required"` until the backend does.
-11. `mfa_required` from OIDC `finish`. It is always `false`; the guard catches the later `mfa-required` problem instead.
-12. `has_password` on `GET /me`, so the password form knows whether to ask for the current password.
-13. A permission catalog endpoint. The role editor derives the full list from the built-in `owner` role, which works but couples the UI to that role.
-14. A configurable sign-up and reset rate limit (10 per hour per IP, in memory). End-to-end suites have to budget their sign-ups and restart the backend between runs.
-15. Entitlements readable by every member. `GET /orgs/{id}/billing` needs `billing.read`, so a custom role without it cannot learn which plan features are active; `RequireFeature` then renders nothing rather than a wrong upgrade prompt.
-16. A composite `(at, id)` cursor for the security and audit logs. With `before = last.at` and `at < $2`, rows written in one transaction share a timestamp, and the ones at a page boundary are skipped.
+| Backend behavior | How the frontend adapts |
+|---|---|
+| 45 operations declare no success body (login, verify-email, OIDC, passkey ceremonies, and others); `Overview.checkout` is `{}` | `src/core/api/pending.ts` parses those bodies at the boundary and fails closed on unexpected shapes |
+| Five `operationId`s are shared by 17 operations | `pnpm api` assigns `<method> <path>` ids to a copy of the contract before generating types, so no operation's types overwrite another's |
+| Passkey registration does not require a discoverable credential, but sign-in uses the discoverable flow | The registration request asks the authenticator for a discoverable credential (`residentKey: "required"`), which the backend accepts and its sign-in needs |
+| OIDC `finish` always answers `mfa_required: false` | The session guard catches the later `mfa-required` problem and opens the second-factor page |
+| `GET /me` has no `has_password` | The password form asks for the current password as optional |
+| No permission catalog endpoint | The role editor reads the full list from the built-in `owner` role |
+| `GET /orgs/{id}/billing` needs `billing.read` | `RequireFeature` renders nothing for members who cannot read entitlements |
+| `GET /me` returns user fields only; no SSE | The shell loads `/me` and `/orgs` in parallel; the billing page polls after checkout |
+| Logs page with `before = last.at` | The client follows the backend cursor; entries sharing a timestamp at a page boundary can be skipped |
+| Sign-up, reset and magic links share a 10 per hour per IP limit in memory | End-to-end sign-ups go through the API with distinct `CF-Connecting-IP` values; the suite runs against a freshly started backend |
+| Webhooks and API keys reach the backend through the app host (`/api/v1/webhooks/*`, `Authorization: Bearer sk_...`) | The proxy forwards them with their signature headers |
 
 ---
 
@@ -299,17 +296,25 @@ The whole proxy is one small file:
 
 ```ts
 const requestHeaders = [
-  "accept", "accept-language", "content-type", "cookie", "idempotency-key", "if-none-match",
-  "origin", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "sec-gpc", "user-agent", "x-turnstile-token",
-];
-
-const responseHeaders = [
-  "cache-control", "content-type", "etag", "ratelimit", "ratelimit-policy", "retry-after", "x-request-id",
+  "accept-language",
+  "authorization",
+  "content-length",
+  "content-type",
+  "cookie",
+  "origin",
+  "paddle-signature",
+  "sec-fetch-site",
+  "sec-gpc",
+  "svix-id",
+  "svix-signature",
+  "svix-timestamp",
+  "user-agent",
+  "x-turnstile-token",
 ];
 
 export async function proxy(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  if (!url.pathname.startsWith("/api/v1/") || url.pathname.startsWith("/api/v1/webhooks/")) {
+  if (!url.pathname.startsWith("/api/v1/")) {
     return problem(404, "not-found", "Not found");
   }
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
@@ -319,15 +324,12 @@ export async function proxy(request: Request, env: Env): Promise<Response> {
   headers.set("cf-access-client-id", env.CF_ACCESS_CLIENT_ID);
   headers.set("cf-access-client-secret", env.CF_ACCESS_CLIENT_SECRET);
   try {
-    const response = await fetch(new URL(url.pathname + url.search, env.ORIGIN_URL), {
+    return await fetch(new URL(url.pathname + url.search, env.ORIGIN_URL), {
       method: request.method,
       headers,
       body: request.body,
       redirect: "manual",
     });
-    const returned = pick(response.headers, responseHeaders);
-    for (const cookie of response.headers.getSetCookie()) returned.append("set-cookie", cookie);
-    return new Response(response.body, { status: response.status, headers: returned });
   } catch {
     return problem(502, "unavailable", "Service unavailable");
   }
@@ -337,8 +339,8 @@ export async function proxy(request: Request, env: Env): Promise<Response> {
 Rules it enforces:
 
 1. Fixed target from config; the request never chooses the host.
-2. Allowlist in both directions. `authorization` and incoming `cf-access-*` are never forwarded; API-key clients use `api.example.com`.
-3. Webhooks and paths outside `/api/v1/` are refused.
+2. Request headers are an allowlist of exactly what the backend reads, including `Authorization` for API keys and the Paddle and Svix webhook signatures. Incoming `cf-access-*` headers are never forwarded. Responses pass through unchanged, so the backend's own security headers reach the browser.
+3. Paths outside `/api/v1/` are refused.
 4. `CF-Connecting-IP` is left to Cloudflare. The deploy job fails if `ORIGIN_URL` is not in the zone of the app domain.
 5. No caching. Backend responses are `no-store`.
 6. Every proxy error is RFC 9457, so the client has one error path.
@@ -384,7 +386,7 @@ Both retries happen inside the API client middleware, so every call gets them wi
 | `invalid-request`, `conflict` | Show `detail` on the form |
 | other | Generic error with `x-request-id` |
 
-Once the backend honors `Idempotency-Key` (§3.1), every create mutation sends one generated per submit, so retries never duplicate effects.
+The backend does not read an `Idempotency-Key`, so the client does not send one; the recovery middleware retries a request only after the backend refused it, so no effect is duplicated.
 
 ### 7.4 Forms
 
@@ -475,7 +477,7 @@ Cookies, the CSRF check and the WebAuthn RP id all depend on `APP_PUBLIC_ORIGIN`
 |---|---|---|
 | Types and lint | `tsc`, Biome | Contract and code rules |
 | Unit and component | Vitest, Testing Library, MSW | Problem handling, guards, forms, gates |
-| Worker | Vitest in workerd | Header allowlists, refused paths, secrets, error shape |
+| Worker | Vitest | Header allowlist, webhook and API key forwarding, refused paths, secrets, error shape |
 | End to end | Playwright against the real backend | Sign-up → verify → sign-in → TOTP → passkey → invite → role change → checkout (Paddle mocked) → export → erasure |
 | Accessibility | axe in every E2E route | WCAG 2.2 AA |
 | Budgets | `scripts/size-budget.ts` (gzip of the static import closure of the entry plus the route chunks of each landing page), Lighthouse CI | 150 KB for the first load of sign-in and of the signed-in home, performance ≥ 95 on sign-in |
@@ -510,7 +512,7 @@ Cookies, the CSRF check and the WebAuthn RP id all depend on `APP_PUBLIC_ORIGIN`
 1. Worker custom domain `app.example.com`, in the same zone as `origin.example.com`.
 2. Access service token for the Worker, allowed by the `origin.` Access policy.
 3. Backend `APP_PUBLIC_ORIGIN=https://app.example.com`.
-4. Paddle and Resend webhooks on `hooks.example.com` (§3.1).
+4. Paddle and Resend webhooks on `https://app.example.com/api/v1/webhooks/{paddle,resend}`, as the backend documents; the Worker forwards them.
 5. Google OAuth redirect URI `https://app.example.com/auth/callback/google`.
 6. Turnstile widget for the app and staging hosts.
 7. WAF and rate limiting rules on `/api/*` as the first layer.
@@ -533,8 +535,8 @@ Status: done locally. Verified against the real backend (PostgreSQL 18) through 
 - Initial JavaScript is 120 KB gzip; React Aria is the largest part.
 - React Aria injects one `<style>` element for press handling. The CSP allows it by hash instead of `'unsafe-inline'`.
 - A session lost while signed in triggers a full navigation to sign-in, which also drops every cached response. The first load uses a router redirect instead.
-- Staging verification needs real Cloudflare credentials and the backend changes in §3.1.
-- End-to-end tests in CI wait for a published backend image (§3.1); the flows above were run by hand with Playwright.
+- Staging verification needs real Cloudflare credentials.
+- End-to-end tests are not in CI yet: they need a running backend built from its repository. The flows above were run by hand with Playwright.
 
 ### Phase 2 — Authentication and account
 - Sign-up, email verification, sign-in with password, magic link, passkeys and OIDC
@@ -624,8 +626,7 @@ Exit check: an independent agent built the example `notes` screen (the frontend 
 ## 14. Future
 
 - **Public website.** A separate Astro project (static output) on `www.example.com`, deployed as its own Worker. It shares design tokens with the app and never handles the session. Astro is owned by Cloudflare since January 2026, remains MIT licensed, and runs its dev server on workerd.
-- **Realtime updates.** Replace post-checkout polling with SSE once the backend ships `/api/v1/events`.
-- **Single startup request.** Switch to the aggregated `GET /me` once available.
+- **Realtime updates.** If the backend ever exposes server-sent events, post-checkout polling can follow them; until then polling is the design.
 
 ## 15. References
 
@@ -654,5 +655,6 @@ A full review of the code (an independent reviewer plus a configuration and bund
 | The Cloudflare deploy token was visible to install scripts, tests and the build | It is set only on the zone check and deploy steps |
 | `payment=()` blocked Apple Pay and Google Pay in the Paddle frame; COOP `same-origin` cut payment popups | `payment` allowed for the Paddle checkout hosts; COOP `same-origin-allow-popups` |
 | The size budget missed the signed-in first load (186 KB) | The organization switcher is a disclosure list instead of a React Aria menu, the create dialog loads on demand (144 KB); the budget now checks both landing pages |
-| A member without `billing.read` saw an upgrade prompt in a paid organization | `RequireFeature` renders nothing on `403` (backend change 15) |
+| A member without `billing.read` saw an upgrade prompt in a paid organization | `RequireFeature` renders nothing on `403` |
 | The member role picker kept an unsaved role after an error and offered "Owner" to non-owners | It resets on error and lists "Owner" only for owners |
+| The proxy refused webhooks and dropped `Authorization`, although the backend expects Paddle and Resend webhooks and API-key clients on the app host; it also stripped the backend's security headers from responses | The proxy forwards webhooks with their signatures and API keys, and returns backend responses unchanged; the checkout test now delivers its webhook through the app host |

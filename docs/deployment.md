@@ -26,7 +26,7 @@ Do this once per environment.
    ```
 
 4. **Hostnames.** Set the custom domain and `ORIGIN_URL` for each environment in `wrangler.json`.
-5. **Webhooks.** Paddle and Resend must post to a webhook hostname routed by the tunnel (for example `hooks.example.com`), never to the app host: the Worker refuses `/api/v1/webhooks/*`.
+5. **Webhooks.** Point the Paddle notification destination at `https://app.example.com/api/v1/webhooks/paddle` and the Resend webhook at `https://app.example.com/api/v1/webhooks/resend`, as the backend documents. The Worker forwards them with their signature headers; the backend verifies them.
 6. **Edge rules.** Add WAF managed rules and a rate limiting rule on `/api/*`. HSTS with preload is set at the zone.
 
 ## Third-party services

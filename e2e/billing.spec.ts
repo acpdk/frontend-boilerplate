@@ -2,7 +2,6 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, signUp, test, uniqueEmail } from "./support.ts";
 
-const backend = process.env.E2E_BACKEND_URL ?? "http://localhost:8080";
 const webhookSecret = process.env.E2E_PADDLE_WEBHOOK_SECRET ?? "pdl_ntfset_e2e";
 const stub = readFileSync(new URL("paddle-stub.js", import.meta.url), "utf8");
 
@@ -49,7 +48,7 @@ test("checkout unlocks a gated feature without reloading", async ({ page, reques
   });
   const timestamp = Math.floor(Date.now() / 1000);
   const signature = createHmac("sha256", webhookSecret).update(`${timestamp}:${event}`).digest("hex");
-  const delivered = await request.post(`${backend}/api/v1/webhooks/paddle`, {
+  const delivered = await request.post("/api/v1/webhooks/paddle", {
     data: event,
     headers: { "content-type": "application/json", "paddle-signature": `ts=${timestamp};h1=${signature}` },
   });

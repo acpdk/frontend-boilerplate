@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2
+
+- The proxy conforms to the backend: it forwards Paddle and Resend webhooks with their signatures and API keys in `Authorization`, as the backend expects on the app host, and returns backend responses unchanged, security headers included. It forwards only the request headers the backend reads.
+- `PLAN.md` §3.1 now lists how the frontend adapts to the backend as it is, instead of backend changes.
+
 ## 0.6.1
 
 - Security: step-up with another account's passkey no longer replays the request as that account; URL tokens are scoped to their page; the deploy token is limited to the deploy steps.

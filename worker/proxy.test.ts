@@ -40,7 +40,7 @@ describe("proxy", () => {
           origin: "https://app.example.com",
           "sec-fetch-site": "same-origin",
           "sec-gpc": "1",
-          authorization: "Bearer sk_secret",
+          "sec-fetch-mode": "cors",
           "cf-access-client-secret": "forged",
           "x-forwarded-for": "203.0.113.9",
         },
@@ -53,25 +53,41 @@ describe("proxy", () => {
     expect(headers.get("origin")).toBe("https://app.example.com");
     expect(headers.get("sec-fetch-site")).toBe("same-origin");
     expect(headers.get("sec-gpc")).toBe("1");
-    expect(headers.get("authorization")).toBeNull();
+    expect(headers.get("sec-fetch-mode")).toBeNull();
     expect(headers.get("x-forwarded-for")).toBeNull();
     expect(headers.get("cf-access-client-id")).toBe("client-id");
     expect(headers.get("cf-access-client-secret")).toBe("client-secret");
   });
 
-  it("returns every session cookie and only allowed response headers", async () => {
-    const headers = new Headers({ "content-type": "application/json", server: "axum", "x-request-id": "r1" });
+  it("forwards API keys and webhook signatures the backend verifies", async () => {
+    const fetch = upstream();
+    await proxy(
+      new Request("https://app.example.com/api/v1/webhooks/paddle", {
+        method: "POST",
+        body: "{}",
+        headers: { "paddle-signature": "ts=1;h1=abc", "svix-id": "msg_1", authorization: "Bearer sk_org_secret" },
+      }),
+      env,
+    );
+    const { url, headers } = forwarded(fetch);
+    expect(url.pathname).toBe("/api/v1/webhooks/paddle");
+    expect(headers.get("paddle-signature")).toBe("ts=1;h1=abc");
+    expect(headers.get("svix-id")).toBe("msg_1");
+    expect(headers.get("authorization")).toBe("Bearer sk_org_secret");
+  });
+
+  it("returns the backend response unchanged, cookies and security headers included", async () => {
+    const headers = new Headers({ "content-type": "application/json", "x-content-type-options": "nosniff" });
     headers.append("set-cookie", "__Host-session=a; Path=/; Secure; HttpOnly");
     headers.append("set-cookie", "__Host-signup=; Max-Age=0");
     upstream(new Response("{}", { status: 200, headers }));
     const response = await proxy(new Request("https://app.example.com/api/v1/me"), env);
     expect(response.status).toBe(200);
     expect(response.headers.getSetCookie()).toHaveLength(2);
-    expect(response.headers.get("x-request-id")).toBe("r1");
-    expect(response.headers.get("server")).toBeNull();
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
-  it.each(["/api/v1/webhooks/paddle", "/api/v2/me", "/api/v1", "/livez"])("refuses %s", async (path) => {
+  it.each(["/api/v2/me", "/api/v1", "/livez"])("refuses %s", async (path) => {
     const fetch = upstream();
     const response = await proxy(new Request(`https://app.example.com${path}`, { method: "POST" }), env);
     expect(response.status).toBe(404);

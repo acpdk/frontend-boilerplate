@@ -34,7 +34,7 @@ E2E_MAIL_LOG=/path/to/backend.log pnpm e2e
 | Variable | Default | Purpose |
 |---|---|---|
 | `E2E_BASE_URL` | `http://localhost:5173` | Frontend |
-| `E2E_BACKEND_URL` | `http://localhost:8080` | Direct backend calls (sign-ups, signed webhooks) |
+| `E2E_BACKEND_URL` | `http://localhost:8080` | Direct backend calls for sign-ups |
 | `E2E_MAIL_LOG` | required | Backend log; tests read verification and invitation links from it |
 | `E2E_PADDLE_WEBHOOK_SECRET` | `pdl_ntfset_e2e` | Signs simulated Paddle webhooks |
 
@@ -44,7 +44,7 @@ Run against the production build: every test fails on any CSP or Trusted Types v
 
 - `signUp` creates the account through the backend API with a distinct `CF-Connecting-IP`, then confirms the email in the browser. Only `signUpWithForm` and the Turnstile test go through the per-IP limit (10 sign-ups, resets or magic links per hour, in memory), so restart the backend between full runs.
 - `totp` computes codes from a secret; `addVirtualAuthenticator` gives Chromium a passkey device.
-- Paddle.js is replaced by `e2e/paddle-stub.js` in the checkout test, and the test signs the webhook itself.
+- Paddle.js is replaced by `e2e/paddle-stub.js` in the checkout test; the test signs the webhook itself and delivers it through the app host, as Paddle does.
 
 ## Writing tests
 
