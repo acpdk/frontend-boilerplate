@@ -80,6 +80,10 @@ Small PRs to the backend, so the frontend needs no workarounds:
 6. A staging deployment with `APP_PUBLIC_ORIGIN=https://staging.example.com`.
 7. `Idempotency-Key` support (backend PLAN §9.5). The proxy already forwards the header; the client sends it once the backend honors it.
 8. A published backend image, so frontend CI can run end-to-end tests against the real API.
+9. Unique `operationId`s. Five ids (`list`, `revoke`, `delete`, `update`, `create`) are shared by 17 operations, which makes generated types of one operation overwrite another's (for example `GET /auth/sessions` typed as passkeys). `pnpm api` assigns `<method> <path>` ids before generating until this is fixed.
+10. Discoverable passkeys at registration. `start_passkey_registration` sets `require_resident_key(false)`, but sign-in uses the discoverable flow, so security keys that honor the request cannot sign in. The frontend requests `residentKey: "required"` until the backend does.
+11. `mfa_required` from OIDC `finish`. It is always `false`; the guard catches the later `mfa-required` problem instead.
+12. `has_password` on `GET /me`, so the password form knows whether to ask for the current password.
 
 ---
 
@@ -110,7 +114,7 @@ Exact versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. A rel
 | Tool runtime | Node.js active LTS pinned in `.nvmrc` and `engines` |
 | Dependency updates | Renovate, 14-day minimum release age, weekly grouped PRs, no automerge for runtime packages |
 
-Runtime dependencies are exactly: `react`, `react-dom`, `@tanstack/react-router`, `@tanstack/react-query`, `openapi-fetch`, `react-aria-components`, `@paddle/paddle-js`. Everything else is a dev dependency. A new runtime dependency needs a justification in its PR.
+Runtime dependencies are exactly: `react`, `react-dom`, `@tanstack/react-router`, `@tanstack/react-query`, `openapi-fetch`, `react-aria-components`, `uqr` (TOTP QR code, zero dependencies, loaded only on the security page), `@paddle/paddle-js` (phase 4). Everything else is a dev dependency. A new runtime dependency needs a justification in its PR.
 
 No form library, no validation library, no date library, no state library, no WebAuthn library: native forms, `FormData`, HTML constraint validation, `Intl` and the WebAuthn JSON APIs cover those needs.
 
@@ -351,7 +355,9 @@ Rules it enforces:
 | Account | `/settings/profile`, `/settings/security`, `/settings/privacy` |
 | Organization | `/o/$orgId` (product home), `/o/$orgId/settings/{general,members,roles,invitations,api-keys,billing,audit-log,data}` |
 
-Sign-in offers passkeys first (conditional mediation), then password, magic link and the OIDC providers from `GET /auth/providers`.
+Sign-in offers passkeys first, then password, magic link and the OIDC providers from `GET /auth/providers`. Conditional mediation (passkey autofill) is not used: it would start a backend ceremony, which counts against the login rate limit, on every visit.
+
+Pages opened from email links (`/verify-email`, `/magic-link`) consume their single-use token only when the user presses a button, so mail scanners that execute JavaScript cannot burn the link.
 
 ### 7.3 Problem handling
 
@@ -361,8 +367,10 @@ One `Problem` error built from `application/problem+json`, handled once in the q
 |---|---|
 | `unauthenticated` | Clear cache, go to `/sign-in?next=` |
 | `mfa-required` | Go to `/mfa`, then return |
-| `step-up-required` | Re-authentication dialog, then retry the request once |
+| `step-up-required` | Re-authentication dialog (password, authentication code or passkey), then retry the request once |
 | `challenge-required` | Render Turnstile, then retry once with `x-turnstile-token` |
+
+Both retries happen inside the API client middleware, so every call gets them without extra code. The dialogs load on demand and are not part of the initial JavaScript.
 | `device-bound-required` | Explain that a hardware security key is required |
 | `upgrade-required` | Upgrade dialog with `GET /billing/plans` |
 | `rate-limited`, `unavailable` | Honor `Retry-After` |
@@ -518,6 +526,15 @@ Status: done locally. Verified against the real backend (PostgreSQL 18) through 
 - Profile, security settings (password, TOTP, recovery codes, passkeys, linked accounts, sessions, security log)
 
 Exit: E2E covers sign-up → verify → sign-in → TOTP → passkey sign-in → session revoke against the real backend.
+
+Status: done locally. Four end-to-end tests pass against the real backend, both in development and against the production build with the full CSP, five runs in a row: sign-up → email confirmation → passkey registration (virtual authenticator) → TOTP with recovery codes → password sign-in with a recovery code → passkey sign-in → signing out another device; magic link and password reset; a real Turnstile challenge with Cloudflare's test keys, retried by the client. 29 unit tests, including the recovery middleware. Implementation notes:
+- Tokens from email links and OIDC callbacks are captured and removed from the URL in `main.tsx`, before React or the router run.
+- A Trusted Types `default` policy allows exactly one script URL (Turnstile); the CSP pins policy names with `trusted-types default`.
+- The QR code for TOTP is rendered as SVG paths from `uqr` (no `innerHTML`), loaded only with the security page.
+- The step-up dialog accepts a passkey; if it belongs to another account, the app reloads instead of retrying the original request as that user.
+- Changing the language remounts the tree under the new locale; the account locale wins once signed in.
+- End-to-end tests read emails from the backend log (`E2E_MAIL_LOG`) and need a freshly started backend: the sign-up and reset limit is 10 per hour per IP, kept in memory.
+- Initial JavaScript is 129.5 KB gzip.
 
 ### Phase 3 — Organizations
 - Organization switcher, permission-aware UI

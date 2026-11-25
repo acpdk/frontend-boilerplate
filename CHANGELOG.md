@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+- Sign-up, email confirmation, password reset, magic links, passkeys and OIDC sign-in.
+- Two-step verification: TOTP with QR code, recovery codes, second-factor page, passkey as second factor.
+- Step-up and Turnstile challenges handled once in the API client, with an automatic single retry.
+- Settings: profile and language, passkeys, two-step verification, password, linked accounts, devices, security activity.
+- Email-link and OIDC tokens removed from the URL before the app starts; Trusted Types default policy.
+- Generated API types use unique operation ids (the backend contract repeats some).
+- Playwright end-to-end tests with a virtual authenticator and CSP violation checks.
+
 ## 0.1.0
 
 - Worker proxy for `/api/*` with header allowlists, Access service token and RFC 9457 errors.

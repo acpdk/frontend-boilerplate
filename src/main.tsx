@@ -3,11 +3,16 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { queryClient } from "./core/api/query-client.ts";
+import { Localized } from "./core/i18n/Localized.tsx";
 import { loadLocale } from "./core/i18n/messages.ts";
+import { installTrustedTypesPolicy } from "./core/security/trusted-types.ts";
 import { listenForSignOut } from "./core/session/sign-out.ts";
+import { captureUrlSecrets } from "./core/session/url-secrets.ts";
 import { router } from "./router.tsx";
 import "./styles.css";
 
+captureUrlSecrets(globalThis.location, globalThis.history);
+installTrustedTypesPolicy();
 await loadLocale();
 listenForSignOut();
 
@@ -16,7 +21,9 @@ if (root) {
   createRoot(root).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <Localized>
+          <RouterProvider router={router} />
+        </Localized>
       </QueryClientProvider>
     </StrictMode>,
   );

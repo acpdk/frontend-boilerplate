@@ -12,6 +12,9 @@ export const Route = createFileRoute("/_authenticated")({
       if (isProblem(error, "unauthenticated")) {
         throw redirect({ href: signInPath({ pathname: location.pathname, search: location.searchStr }) });
       }
+      if (isProblem(error, "mfa-required")) {
+        throw redirect({ to: "/mfa", search: { next: location.pathname + location.searchStr } });
+      }
       throw error;
     }
   },

@@ -10,11 +10,42 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as coreForgotPasswordRouteImport } from './routes/(core)/forgot-password'
+import { Route as coreMagicLinkRouteImport } from './routes/(core)/magic-link'
+import { Route as coreMfaRouteImport } from './routes/(core)/mfa'
+import { Route as coreResetPasswordRouteImport } from './routes/(core)/reset-password'
 import { Route as coreSignInRouteImport } from './routes/(core)/sign-in'
+import { Route as coreSignUpRouteImport } from './routes/(core)/sign-up'
+import { Route as coreVerifyEmailRouteImport } from './routes/(core)/verify-email'
 import { Route as AuthenticatedappIndexRouteImport } from './routes/_authenticated/(app)/index'
+import { Route as AuthenticatedcoreSettingsRouteImport } from './routes/_authenticated/(core)/settings'
+import { Route as coreAuthCallbackProviderRouteImport } from './routes/(core)/auth/callback/$provider'
+import { Route as AuthenticatedcoreSettingsIndexRouteImport } from './routes/_authenticated/(core)/settings/index'
+import { Route as AuthenticatedcoreSettingsProfileRouteImport } from './routes/_authenticated/(core)/settings/profile'
+import { Route as AuthenticatedcoreSettingsSecurityRouteImport } from './routes/_authenticated/(core)/settings/security'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const coreForgotPasswordRoute = coreForgotPasswordRouteImport.update({
+  id: '/(core)/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const coreMagicLinkRoute = coreMagicLinkRouteImport.update({
+  id: '/(core)/magic-link',
+  path: '/magic-link',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const coreMfaRoute = coreMfaRouteImport.update({
+  id: '/(core)/mfa',
+  path: '/mfa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const coreResetPasswordRoute = coreResetPasswordRouteImport.update({
+  id: '/(core)/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const coreSignInRoute = coreSignInRouteImport.update({
@@ -22,41 +53,156 @@ const coreSignInRoute = coreSignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const coreSignUpRoute = coreSignUpRouteImport.update({
+  id: '/(core)/sign-up',
+  path: '/sign-up',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const coreVerifyEmailRoute = coreVerifyEmailRouteImport.update({
+  id: '/(core)/verify-email',
+  path: '/verify-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedappIndexRoute = AuthenticatedappIndexRouteImport.update({
   id: '/(app)/',
   path: '/',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedcoreSettingsRoute =
+  AuthenticatedcoreSettingsRouteImport.update({
+    id: '/(core)/settings',
+    path: '/settings',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const coreAuthCallbackProviderRoute =
+  coreAuthCallbackProviderRouteImport.update({
+    id: '/(core)/auth/callback/$provider',
+    path: '/auth/callback/$provider',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AuthenticatedcoreSettingsIndexRoute =
+  AuthenticatedcoreSettingsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedcoreSettingsRoute,
+  } as any)
+const AuthenticatedcoreSettingsProfileRoute =
+  AuthenticatedcoreSettingsProfileRouteImport.update({
+    id: '/profile',
+    path: '/profile',
+    getParentRoute: () => AuthenticatedcoreSettingsRoute,
+  } as any)
+const AuthenticatedcoreSettingsSecurityRoute =
+  AuthenticatedcoreSettingsSecurityRouteImport.update({
+    id: '/security',
+    path: '/security',
+    getParentRoute: () => AuthenticatedcoreSettingsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedappIndexRoute
+  '/forgot-password': typeof coreForgotPasswordRoute
+  '/magic-link': typeof coreMagicLinkRoute
+  '/mfa': typeof coreMfaRoute
+  '/reset-password': typeof coreResetPasswordRoute
   '/sign-in': typeof coreSignInRoute
+  '/sign-up': typeof coreSignUpRoute
+  '/verify-email': typeof coreVerifyEmailRoute
+  '/settings': typeof AuthenticatedcoreSettingsRouteWithChildren
+  '/auth/callback/$provider': typeof coreAuthCallbackProviderRoute
+  '/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
+  '/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
+  '/settings/': typeof AuthenticatedcoreSettingsIndexRoute
 }
 export interface FileRoutesByTo {
+  '/forgot-password': typeof coreForgotPasswordRoute
+  '/magic-link': typeof coreMagicLinkRoute
+  '/mfa': typeof coreMfaRoute
+  '/reset-password': typeof coreResetPasswordRoute
   '/sign-in': typeof coreSignInRoute
+  '/sign-up': typeof coreSignUpRoute
+  '/verify-email': typeof coreVerifyEmailRoute
   '/': typeof AuthenticatedappIndexRoute
+  '/auth/callback/$provider': typeof coreAuthCallbackProviderRoute
+  '/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
+  '/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
+  '/settings': typeof AuthenticatedcoreSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/(core)/forgot-password': typeof coreForgotPasswordRoute
+  '/(core)/magic-link': typeof coreMagicLinkRoute
+  '/(core)/mfa': typeof coreMfaRoute
+  '/(core)/reset-password': typeof coreResetPasswordRoute
   '/(core)/sign-in': typeof coreSignInRoute
+  '/(core)/sign-up': typeof coreSignUpRoute
+  '/(core)/verify-email': typeof coreVerifyEmailRoute
+  '/_authenticated/(core)/settings': typeof AuthenticatedcoreSettingsRouteWithChildren
   '/_authenticated/(app)/': typeof AuthenticatedappIndexRoute
+  '/(core)/auth/callback/$provider': typeof coreAuthCallbackProviderRoute
+  '/_authenticated/(core)/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
+  '/_authenticated/(core)/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
+  '/_authenticated/(core)/settings/': typeof AuthenticatedcoreSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/sign-in'
+  fullPaths:
+    | '/'
+    | '/forgot-password'
+    | '/magic-link'
+    | '/mfa'
+    | '/reset-password'
+    | '/sign-in'
+    | '/sign-up'
+    | '/verify-email'
+    | '/settings'
+    | '/auth/callback/$provider'
+    | '/settings/profile'
+    | '/settings/security'
+    | '/settings/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/sign-in' | '/'
+  to:
+    | '/forgot-password'
+    | '/magic-link'
+    | '/mfa'
+    | '/reset-password'
+    | '/sign-in'
+    | '/sign-up'
+    | '/verify-email'
+    | '/'
+    | '/auth/callback/$provider'
+    | '/settings/profile'
+    | '/settings/security'
+    | '/settings'
   id:
     | '__root__'
     | '/_authenticated'
+    | '/(core)/forgot-password'
+    | '/(core)/magic-link'
+    | '/(core)/mfa'
+    | '/(core)/reset-password'
     | '/(core)/sign-in'
+    | '/(core)/sign-up'
+    | '/(core)/verify-email'
+    | '/_authenticated/(core)/settings'
     | '/_authenticated/(app)/'
+    | '/(core)/auth/callback/$provider'
+    | '/_authenticated/(core)/settings/profile'
+    | '/_authenticated/(core)/settings/security'
+    | '/_authenticated/(core)/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  coreForgotPasswordRoute: typeof coreForgotPasswordRoute
+  coreMagicLinkRoute: typeof coreMagicLinkRoute
+  coreMfaRoute: typeof coreMfaRoute
+  coreResetPasswordRoute: typeof coreResetPasswordRoute
   coreSignInRoute: typeof coreSignInRoute
+  coreSignUpRoute: typeof coreSignUpRoute
+  coreVerifyEmailRoute: typeof coreVerifyEmailRoute
+  coreAuthCallbackProviderRoute: typeof coreAuthCallbackProviderRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -68,11 +214,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/(core)/forgot-password': {
+      id: '/(core)/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof coreForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(core)/magic-link': {
+      id: '/(core)/magic-link'
+      path: '/magic-link'
+      fullPath: '/magic-link'
+      preLoaderRoute: typeof coreMagicLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(core)/mfa': {
+      id: '/(core)/mfa'
+      path: '/mfa'
+      fullPath: '/mfa'
+      preLoaderRoute: typeof coreMfaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(core)/reset-password': {
+      id: '/(core)/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof coreResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/(core)/sign-in': {
       id: '/(core)/sign-in'
       path: '/sign-in'
       fullPath: '/sign-in'
       preLoaderRoute: typeof coreSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(core)/sign-up': {
+      id: '/(core)/sign-up'
+      path: '/sign-up'
+      fullPath: '/sign-up'
+      preLoaderRoute: typeof coreSignUpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(core)/verify-email': {
+      id: '/(core)/verify-email'
+      path: '/verify-email'
+      fullPath: '/verify-email'
+      preLoaderRoute: typeof coreVerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/(app)/': {
@@ -82,14 +270,71 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedappIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/(core)/settings': {
+      id: '/_authenticated/(core)/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedcoreSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/(core)/auth/callback/$provider': {
+      id: '/(core)/auth/callback/$provider'
+      path: '/auth/callback/$provider'
+      fullPath: '/auth/callback/$provider'
+      preLoaderRoute: typeof coreAuthCallbackProviderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/(core)/settings/': {
+      id: '/_authenticated/(core)/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AuthenticatedcoreSettingsIndexRouteImport
+      parentRoute: typeof AuthenticatedcoreSettingsRoute
+    }
+    '/_authenticated/(core)/settings/profile': {
+      id: '/_authenticated/(core)/settings/profile'
+      path: '/profile'
+      fullPath: '/settings/profile'
+      preLoaderRoute: typeof AuthenticatedcoreSettingsProfileRouteImport
+      parentRoute: typeof AuthenticatedcoreSettingsRoute
+    }
+    '/_authenticated/(core)/settings/security': {
+      id: '/_authenticated/(core)/settings/security'
+      path: '/security'
+      fullPath: '/settings/security'
+      preLoaderRoute: typeof AuthenticatedcoreSettingsSecurityRouteImport
+      parentRoute: typeof AuthenticatedcoreSettingsRoute
+    }
   }
 }
 
+interface AuthenticatedcoreSettingsRouteChildren {
+  AuthenticatedcoreSettingsProfileRoute: typeof AuthenticatedcoreSettingsProfileRoute
+  AuthenticatedcoreSettingsSecurityRoute: typeof AuthenticatedcoreSettingsSecurityRoute
+  AuthenticatedcoreSettingsIndexRoute: typeof AuthenticatedcoreSettingsIndexRoute
+}
+
+const AuthenticatedcoreSettingsRouteChildren: AuthenticatedcoreSettingsRouteChildren =
+  {
+    AuthenticatedcoreSettingsProfileRoute:
+      AuthenticatedcoreSettingsProfileRoute,
+    AuthenticatedcoreSettingsSecurityRoute:
+      AuthenticatedcoreSettingsSecurityRoute,
+    AuthenticatedcoreSettingsIndexRoute: AuthenticatedcoreSettingsIndexRoute,
+  }
+
+const AuthenticatedcoreSettingsRouteWithChildren =
+  AuthenticatedcoreSettingsRoute._addFileChildren(
+    AuthenticatedcoreSettingsRouteChildren,
+  )
+
 interface AuthenticatedRouteChildren {
+  AuthenticatedcoreSettingsRoute: typeof AuthenticatedcoreSettingsRouteWithChildren
   AuthenticatedappIndexRoute: typeof AuthenticatedappIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedcoreSettingsRoute: AuthenticatedcoreSettingsRouteWithChildren,
   AuthenticatedappIndexRoute: AuthenticatedappIndexRoute,
 }
 
@@ -99,7 +344,14 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  coreForgotPasswordRoute: coreForgotPasswordRoute,
+  coreMagicLinkRoute: coreMagicLinkRoute,
+  coreMfaRoute: coreMfaRoute,
+  coreResetPasswordRoute: coreResetPasswordRoute,
   coreSignInRoute: coreSignInRoute,
+  coreSignUpRoute: coreSignUpRoute,
+  coreVerifyEmailRoute: coreVerifyEmailRoute,
+  coreAuthCallbackProviderRoute: coreAuthCallbackProviderRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

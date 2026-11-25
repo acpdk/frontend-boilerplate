@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "worker", "scripts", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "worker", "scripts", "e2e", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
 }

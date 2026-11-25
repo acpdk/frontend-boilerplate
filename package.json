@@ -13,9 +13,10 @@
     "dev": "vite",
     "build": "vite build && node scripts/size-budget.ts",
     "preview": "vite preview",
-    "api": "openapi-typescript openapi.json -o src/core/api/schema.d.ts",
+    "api": "node scripts/api.ts",
     "check": "biome ci && tsc && vitest run",
-    "check-zone": "node scripts/check-zone.ts"
+    "check-zone": "node scripts/check-zone.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@tanstack/react-query": "5.107.1",
@@ -23,11 +24,13 @@
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",
     "react-aria-components": "1.22.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "uqr": "0.1.3"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",
     "@cloudflare/vite-plugin": "1.68.0",
+    "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-plugin": "1.169.0",
     "@testing-library/dom": "10.4.2",
