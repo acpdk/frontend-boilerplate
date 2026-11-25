@@ -1,4 +1,5 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
+import { product } from "#src/app/product.ts";
 import { formatDateTime } from "#src/core/i18n/format.ts";
 import { type MessageKey, m } from "#src/core/i18n/messages.ts";
 import { Button } from "#src/core/ui/Button.tsx";
@@ -31,7 +32,7 @@ export function AuditLogPage() {
       {events.length === 0 && <p className="text-sm text-muted">{m.org_audit_log_empty}</p>}
       <ul aria-label={m.org_tab_audit_log} className="flex flex-col divide-y divide-line text-sm">
         {events.map((event) => {
-          const label = actions[event.action];
+          const label = actions[event.action] ?? product.events?.[event.action];
           return (
             <li key={event.id} className="flex justify-between gap-4 py-2">
               <span>{label ? m[label] : event.action}</span>

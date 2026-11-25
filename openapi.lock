@@ -1,3 +1,4 @@
 repository = "acpdk/backend-boilerplate"
 commit = "1e1c157689a4f8556645d88da495172267f65a4f"
-sha256 = "ba349343d9eba1d4c169d3d39c1b90b134d09a7ce99d7afb64a570a8e50e77d7"
+app_modules = ["module-template"]
+sha256 = "8d33340e72f478d6066c01c63d9d5a6b78e9b9a98112291f6b50981be4288ce6"

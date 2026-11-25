@@ -27,6 +27,7 @@ import { Route as AuthenticatedcoreSettingsPrivacyRouteImport } from './routes/_
 import { Route as AuthenticatedcoreSettingsProfileRouteImport } from './routes/_authenticated/(core)/settings/profile'
 import { Route as AuthenticatedcoreSettingsSecurityRouteImport } from './routes/_authenticated/(core)/settings/security'
 import { Route as AuthenticatedOOrgIdappIndexRouteImport } from './routes/_authenticated/o/$orgId/(app)/index'
+import { Route as AuthenticatedOOrgIdappNotesRouteImport } from './routes/_authenticated/o/$orgId/(app)/notes'
 import { Route as AuthenticatedOOrgIdcoreSettingsRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings'
 import { Route as AuthenticatedOOrgIdcoreSettingsIndexRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/index'
 import { Route as AuthenticatedOOrgIdcoreSettingsApiKeysRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/api-keys'
@@ -133,6 +134,12 @@ const AuthenticatedOOrgIdappIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedOOrgIdRoute,
   } as any)
+const AuthenticatedOOrgIdappNotesRoute =
+  AuthenticatedOOrgIdappNotesRouteImport.update({
+    id: '/(app)/notes',
+    path: '/notes',
+    getParentRoute: () => AuthenticatedOOrgIdRoute,
+  } as any)
 const AuthenticatedOOrgIdcoreSettingsRoute =
   AuthenticatedOOrgIdcoreSettingsRouteImport.update({
     id: '/(core)/settings',
@@ -205,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
   '/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
   '/settings/': typeof AuthenticatedcoreSettingsIndexRoute
+  '/o/$orgId/notes': typeof AuthenticatedOOrgIdappNotesRoute
   '/o/$orgId/settings': typeof AuthenticatedOOrgIdcoreSettingsRouteWithChildren
   '/o/$orgId/': typeof AuthenticatedOOrgIdappIndexRoute
   '/o/$orgId/settings/api-keys': typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
@@ -231,6 +239,7 @@ export interface FileRoutesByTo {
   '/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
   '/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
   '/settings': typeof AuthenticatedcoreSettingsIndexRoute
+  '/o/$orgId/notes': typeof AuthenticatedOOrgIdappNotesRoute
   '/o/$orgId': typeof AuthenticatedOOrgIdappIndexRoute
   '/o/$orgId/settings/api-keys': typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
   '/o/$orgId/settings/audit-log': typeof AuthenticatedOOrgIdcoreSettingsAuditLogRoute
@@ -260,6 +269,7 @@ export interface FileRoutesById {
   '/_authenticated/(core)/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
   '/_authenticated/(core)/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
   '/_authenticated/(core)/settings/': typeof AuthenticatedcoreSettingsIndexRoute
+  '/_authenticated/o/$orgId/(app)/notes': typeof AuthenticatedOOrgIdappNotesRoute
   '/_authenticated/o/$orgId/(core)/settings': typeof AuthenticatedOOrgIdcoreSettingsRouteWithChildren
   '/_authenticated/o/$orgId/(app)/': typeof AuthenticatedOOrgIdappIndexRoute
   '/_authenticated/o/$orgId/(core)/settings/api-keys': typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
@@ -290,6 +300,7 @@ export interface FileRouteTypes {
     | '/settings/profile'
     | '/settings/security'
     | '/settings/'
+    | '/o/$orgId/notes'
     | '/o/$orgId/settings'
     | '/o/$orgId/'
     | '/o/$orgId/settings/api-keys'
@@ -316,6 +327,7 @@ export interface FileRouteTypes {
     | '/settings/profile'
     | '/settings/security'
     | '/settings'
+    | '/o/$orgId/notes'
     | '/o/$orgId'
     | '/o/$orgId/settings/api-keys'
     | '/o/$orgId/settings/audit-log'
@@ -344,6 +356,7 @@ export interface FileRouteTypes {
     | '/_authenticated/(core)/settings/profile'
     | '/_authenticated/(core)/settings/security'
     | '/_authenticated/(core)/settings/'
+    | '/_authenticated/o/$orgId/(app)/notes'
     | '/_authenticated/o/$orgId/(core)/settings'
     | '/_authenticated/o/$orgId/(app)/'
     | '/_authenticated/o/$orgId/(core)/settings/api-keys'
@@ -497,6 +510,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOOrgIdappIndexRouteImport
       parentRoute: typeof AuthenticatedOOrgIdRoute
     }
+    '/_authenticated/o/$orgId/(app)/notes': {
+      id: '/_authenticated/o/$orgId/(app)/notes'
+      path: '/notes'
+      fullPath: '/o/$orgId/notes'
+      preLoaderRoute: typeof AuthenticatedOOrgIdappNotesRouteImport
+      parentRoute: typeof AuthenticatedOOrgIdRoute
+    }
     '/_authenticated/o/$orgId/(core)/settings': {
       id: '/_authenticated/o/$orgId/(core)/settings'
       path: '/settings'
@@ -623,11 +643,13 @@ const AuthenticatedOOrgIdcoreSettingsRouteWithChildren =
   )
 
 interface AuthenticatedOOrgIdRouteChildren {
+  AuthenticatedOOrgIdappNotesRoute: typeof AuthenticatedOOrgIdappNotesRoute
   AuthenticatedOOrgIdcoreSettingsRoute: typeof AuthenticatedOOrgIdcoreSettingsRouteWithChildren
   AuthenticatedOOrgIdappIndexRoute: typeof AuthenticatedOOrgIdappIndexRoute
 }
 
 const AuthenticatedOOrgIdRouteChildren: AuthenticatedOOrgIdRouteChildren = {
+  AuthenticatedOOrgIdappNotesRoute: AuthenticatedOOrgIdappNotesRoute,
   AuthenticatedOOrgIdcoreSettingsRoute:
     AuthenticatedOOrgIdcoreSettingsRouteWithChildren,
   AuthenticatedOOrgIdappIndexRoute: AuthenticatedOOrgIdappIndexRoute,

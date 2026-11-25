@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Outlet, useParams } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { product } from "#src/app/product.ts";
@@ -8,7 +8,7 @@ import { useSignOut } from "#src/core/session/sign-out.ts";
 import { Button } from "#src/core/ui/Button.tsx";
 import { defaultOrg } from "../orgs/active-org.ts";
 import { OrgSwitcher } from "../orgs/OrgSwitcher.tsx";
-import { orgsQuery } from "../orgs/queries.ts";
+import { orgQuery, orgsQuery } from "../orgs/queries.ts";
 
 export function AppLayout() {
   const { data: me } = useSuspenseQuery(meQuery);
@@ -16,6 +16,10 @@ export function AppLayout() {
   const signOut = useSignOut();
   const params = useParams({ strict: false });
   const orgId = params.orgId ?? defaultOrg(orgs)?.id;
+  const { data: org } = useQuery({ ...orgQuery(orgId ?? ""), enabled: orgId !== undefined });
+  const navigation = product.navigation.filter(
+    (item) => !item.permission || org?.permissions.includes(item.permission),
+  );
 
   useEffect(() => {
     if (isLocale(me.locale) && me.locale !== locale) {
@@ -30,7 +34,7 @@ export function AppLayout() {
         <OrgSwitcher currentId={params.orgId} />
         {orgId && (
           <nav className="flex flex-1 flex-wrap gap-4">
-            {product.navigation.map((item) => (
+            {navigation.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
