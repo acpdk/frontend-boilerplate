@@ -30,6 +30,7 @@ import { Route as AuthenticatedOOrgIdcoreSettingsRouteImport } from './routes/_a
 import { Route as AuthenticatedOOrgIdcoreSettingsIndexRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/index'
 import { Route as AuthenticatedOOrgIdcoreSettingsApiKeysRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/api-keys'
 import { Route as AuthenticatedOOrgIdcoreSettingsAuditLogRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/audit-log'
+import { Route as AuthenticatedOOrgIdcoreSettingsBillingRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/billing'
 import { Route as AuthenticatedOOrgIdcoreSettingsGeneralRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/general'
 import { Route as AuthenticatedOOrgIdcoreSettingsMembersRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/members'
 import { Route as AuthenticatedOOrgIdcoreSettingsRolesRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/roles'
@@ -148,6 +149,12 @@ const AuthenticatedOOrgIdcoreSettingsAuditLogRoute =
     path: '/audit-log',
     getParentRoute: () => AuthenticatedOOrgIdcoreSettingsRoute,
   } as any)
+const AuthenticatedOOrgIdcoreSettingsBillingRoute =
+  AuthenticatedOOrgIdcoreSettingsBillingRouteImport.update({
+    id: '/billing',
+    path: '/billing',
+    getParentRoute: () => AuthenticatedOOrgIdcoreSettingsRoute,
+  } as any)
 const AuthenticatedOOrgIdcoreSettingsGeneralRoute =
   AuthenticatedOOrgIdcoreSettingsGeneralRouteImport.update({
     id: '/general',
@@ -187,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/o/$orgId/': typeof AuthenticatedOOrgIdappIndexRoute
   '/o/$orgId/settings/api-keys': typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
   '/o/$orgId/settings/audit-log': typeof AuthenticatedOOrgIdcoreSettingsAuditLogRoute
+  '/o/$orgId/settings/billing': typeof AuthenticatedOOrgIdcoreSettingsBillingRoute
   '/o/$orgId/settings/general': typeof AuthenticatedOOrgIdcoreSettingsGeneralRoute
   '/o/$orgId/settings/members': typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
   '/o/$orgId/settings/roles': typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
@@ -209,6 +217,7 @@ export interface FileRoutesByTo {
   '/o/$orgId': typeof AuthenticatedOOrgIdappIndexRoute
   '/o/$orgId/settings/api-keys': typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
   '/o/$orgId/settings/audit-log': typeof AuthenticatedOOrgIdcoreSettingsAuditLogRoute
+  '/o/$orgId/settings/billing': typeof AuthenticatedOOrgIdcoreSettingsBillingRoute
   '/o/$orgId/settings/general': typeof AuthenticatedOOrgIdcoreSettingsGeneralRoute
   '/o/$orgId/settings/members': typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
   '/o/$orgId/settings/roles': typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
@@ -236,6 +245,7 @@ export interface FileRoutesById {
   '/_authenticated/o/$orgId/(app)/': typeof AuthenticatedOOrgIdappIndexRoute
   '/_authenticated/o/$orgId/(core)/settings/api-keys': typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
   '/_authenticated/o/$orgId/(core)/settings/audit-log': typeof AuthenticatedOOrgIdcoreSettingsAuditLogRoute
+  '/_authenticated/o/$orgId/(core)/settings/billing': typeof AuthenticatedOOrgIdcoreSettingsBillingRoute
   '/_authenticated/o/$orgId/(core)/settings/general': typeof AuthenticatedOOrgIdcoreSettingsGeneralRoute
   '/_authenticated/o/$orgId/(core)/settings/members': typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
   '/_authenticated/o/$orgId/(core)/settings/roles': typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
@@ -263,6 +273,7 @@ export interface FileRouteTypes {
     | '/o/$orgId/'
     | '/o/$orgId/settings/api-keys'
     | '/o/$orgId/settings/audit-log'
+    | '/o/$orgId/settings/billing'
     | '/o/$orgId/settings/general'
     | '/o/$orgId/settings/members'
     | '/o/$orgId/settings/roles'
@@ -285,6 +296,7 @@ export interface FileRouteTypes {
     | '/o/$orgId'
     | '/o/$orgId/settings/api-keys'
     | '/o/$orgId/settings/audit-log'
+    | '/o/$orgId/settings/billing'
     | '/o/$orgId/settings/general'
     | '/o/$orgId/settings/members'
     | '/o/$orgId/settings/roles'
@@ -311,6 +323,7 @@ export interface FileRouteTypes {
     | '/_authenticated/o/$orgId/(app)/'
     | '/_authenticated/o/$orgId/(core)/settings/api-keys'
     | '/_authenticated/o/$orgId/(core)/settings/audit-log'
+    | '/_authenticated/o/$orgId/(core)/settings/billing'
     | '/_authenticated/o/$orgId/(core)/settings/general'
     | '/_authenticated/o/$orgId/(core)/settings/members'
     | '/_authenticated/o/$orgId/(core)/settings/roles'
@@ -479,6 +492,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOOrgIdcoreSettingsAuditLogRouteImport
       parentRoute: typeof AuthenticatedOOrgIdcoreSettingsRoute
     }
+    '/_authenticated/o/$orgId/(core)/settings/billing': {
+      id: '/_authenticated/o/$orgId/(core)/settings/billing'
+      path: '/billing'
+      fullPath: '/o/$orgId/settings/billing'
+      preLoaderRoute: typeof AuthenticatedOOrgIdcoreSettingsBillingRouteImport
+      parentRoute: typeof AuthenticatedOOrgIdcoreSettingsRoute
+    }
     '/_authenticated/o/$orgId/(core)/settings/general': {
       id: '/_authenticated/o/$orgId/(core)/settings/general'
       path: '/general'
@@ -526,6 +546,7 @@ const AuthenticatedcoreSettingsRouteWithChildren =
 interface AuthenticatedOOrgIdcoreSettingsRouteChildren {
   AuthenticatedOOrgIdcoreSettingsApiKeysRoute: typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
   AuthenticatedOOrgIdcoreSettingsAuditLogRoute: typeof AuthenticatedOOrgIdcoreSettingsAuditLogRoute
+  AuthenticatedOOrgIdcoreSettingsBillingRoute: typeof AuthenticatedOOrgIdcoreSettingsBillingRoute
   AuthenticatedOOrgIdcoreSettingsGeneralRoute: typeof AuthenticatedOOrgIdcoreSettingsGeneralRoute
   AuthenticatedOOrgIdcoreSettingsMembersRoute: typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
   AuthenticatedOOrgIdcoreSettingsRolesRoute: typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
@@ -538,6 +559,8 @@ const AuthenticatedOOrgIdcoreSettingsRouteChildren: AuthenticatedOOrgIdcoreSetti
       AuthenticatedOOrgIdcoreSettingsApiKeysRoute,
     AuthenticatedOOrgIdcoreSettingsAuditLogRoute:
       AuthenticatedOOrgIdcoreSettingsAuditLogRoute,
+    AuthenticatedOOrgIdcoreSettingsBillingRoute:
+      AuthenticatedOOrgIdcoreSettingsBillingRoute,
     AuthenticatedOOrgIdcoreSettingsGeneralRoute:
       AuthenticatedOOrgIdcoreSettingsGeneralRoute,
     AuthenticatedOOrgIdcoreSettingsMembersRoute:

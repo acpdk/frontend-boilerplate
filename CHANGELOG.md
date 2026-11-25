@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Billing page: plans from the backend catalog, localized prices from Paddle, Paddle checkout with the backend's `custom_data`, confirmation until the webhook lands, customer portal.
+- `RequireFeature` and `useEntitlement` to gate product features; upgrade prompt and `upgrade-required` handling.
+- Paddle.js loaded on demand; CSP and Trusted Types adjusted after loading the real script (inline styles allowed, HTML without markup allowed).
+- End-to-end checkout test with a Paddle stub and a signed webhook; end-to-end sign-ups go through the API with distinct client IPs.
+
 ## 0.3.0
 
 - Organizations: switcher, creation, `/o/$orgId` routing with the last organization remembered.

@@ -411,20 +411,27 @@ One pattern: a native `<form>` with HTML constraints, `FormData` read in the sub
 
 ```
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.paddle.com https://challenges.cloudflare.com; frame-src https://*.paddle.com https://challenges.cloudflare.com; connect-src 'self' https://*.paddle.com; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; upgrade-insecure-requests; report-to csp
-  Reporting-Endpoints: csp="/api/v1/client-errors"
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://cdn.paddle.com; style-src 'self' 'unsafe-inline' https://cdn.paddle.com https://sandbox-cdn.paddle.com; img-src 'self' data:; font-src 'self'; connect-src 'self' https://*.paddle.com; frame-src https://challenges.cloudflare.com https://*.paddle.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types default; upgrade-insecure-requests
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self "https://*.paddle.com"), publickey-credentials-get=(self), publickey-credentials-create=(self)
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), publickey-credentials-get=(self), publickey-credentials-create=(self)
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
-/index.html
-  Cache-Control: no-cache
 ```
 
-Paddle hosts (sandbox included) are confirmed in phase 4 by an E2E test that fails on any CSP violation. HSTS with preload is set at Cloudflare. The `client-errors` endpoint is a small backend addition; until it exists, the reporting header is omitted.
+Why each third-party entry exists:
+
+| Entry | Needed by |
+|---|---|
+| `script-src https://challenges.cloudflare.com`, `frame-src https://challenges.cloudflare.com` | Turnstile |
+| `script-src https://cdn.paddle.com` | Paddle.js loader |
+| `style-src https://cdn.paddle.com https://sandbox-cdn.paddle.com` | Paddle.js stylesheet |
+| `frame-src https://*.paddle.com`, `connect-src https://*.paddle.com` | Paddle checkout overlay and price previews |
+| `style-src 'unsafe-inline'` | Paddle.js and React Aria inject `<style>` elements |
+
+Scripts stay strict: no inline scripts, no `eval`, three allowed hosts, and a Trusted Types `default` policy that allows exactly two script URLs and HTML only when it contains no `<` (CSS text, never markup). `'unsafe-inline'` for styles is the one concession; exploiting it needs an HTML injection first, which Trusted Types blocks. Paddle.js was loaded for real under this policy with zero violations (see phase 4). HSTS with preload is set at Cloudflare. A CSP reporting endpoint waits for the backend `client-errors` endpoint.
 
 ### 8.2 Client rules
 
@@ -560,6 +567,16 @@ Status: done locally. A two-user end-to-end test passes against the real backend
 - Plans, Paddle checkout, post-checkout refresh, portal, entitlement gates, upgrade dialog
 
 Exit: a sandbox checkout on staging unlocks a gated screen without reload.
+
+Status: done locally. An end-to-end test runs against the real backend and the production build: the gated "Priority support" card shows the upgrade prompt, the billing page marks Free as current, the Pro card shows the price from `PricePreview`, the checkout receives the plan price and the backend's `custom_data` (with the checkout token) unchanged, `checkout.completed` shows "Activating your plan…", a signed `subscription.created` webhook is delivered to the backend, and the page and the gated card switch to Pro without a reload. Paddle.js is stubbed in that test; the real script was also loaded from the CDN under the production CSP with zero violations. Implementation notes:
+- Paddle.js loads only when the billing page or a price preview needs it (`import()`), so it is not part of the initial JavaScript.
+- Entitlements come from `GET /orgs/{id}/billing`. `RequireFeature` fails closed: a member without `billing.read` sees the upgrade prompt, not the feature.
+- The backend reports `"free"` as a plan when nothing is paid; the UI relies on that instead of counting plans.
+- Plan feature labels come from `product.features` (message keys), limits have core labels.
+- The real Paddle.js needed two policy changes, found by loading it under the production CSP: its stylesheet host and inline `<style>` (now allowed, see §8.1), and an `innerHTML` with CSS only (allowed by the Trusted Types rule "no `<`").
+- End-to-end sign-ups now go straight to the backend API with a distinct `CF-Connecting-IP` per user, then confirm the email in the browser. Only the form test and the Turnstile test count against the per-IP limit.
+- Not exercised: the customer portal and a real sandbox checkout. Both need Paddle sandbox credentials and an approved domain.
+- Initial JavaScript is 139.2 KB gzip.
 
 ### Phase 5 — Privacy
 - Consents with GPC, user and organization exports, erasure with grace period

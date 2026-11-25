@@ -69,13 +69,33 @@ export async function addVirtualAuthenticator(page: Page): Promise<void> {
   });
 }
 
+const backend = process.env.E2E_BACKEND_URL ?? "http://localhost:8080";
+
+const randomIp = () => `198.51.100.${Math.floor(Math.random() * 254) + 1}`;
+
 export async function signUp(page: Page, email: string, name = "E2E User"): Promise<void> {
+  const origin = new URL(
+    page.url() === "about:blank" ? (process.env.E2E_BASE_URL ?? "http://localhost:5173") : page.url(),
+  ).origin;
+  const response = await page.request.post(`${backend}/api/v1/auth/signup`, {
+    data: { email, name, password: PASSWORD, locale: "en" },
+    headers: { origin, "cf-connecting-ip": randomIp() },
+  });
+  expect(response.status()).toBe(202);
+  await confirmEmail(page, email, name);
+}
+
+export async function signUpWithForm(page: Page, email: string, name = "E2E User"): Promise<void> {
   await page.goto("/sign-up");
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("status")).toContainText("Check your inbox");
+  await confirmEmail(page, email, name);
+}
+
+async function confirmEmail(page: Page, email: string, name: string): Promise<void> {
   await page.goto(await mailLink(email, "verify-email"));
   await page.getByRole("button", { name: "Confirm email" }).click();
   await expect(page.getByRole("heading", { name: `Welcome, ${name}` })).toBeVisible();

@@ -11,6 +11,8 @@ export const MEMBERS_MANAGE = "members.manage";
 export const ROLES_MANAGE = "roles.manage";
 export const API_KEYS_MANAGE = "api_keys.manage";
 export const AUDIT_VIEW = "audit.view";
+export const BILLING_READ = "billing.read";
+export const BILLING_MANAGE = "billing.manage";
 
 export const permissionLabels: Partial<Record<string, MessageKey>> = {
   "org.update": "permission_org_update",

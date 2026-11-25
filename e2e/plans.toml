@@ -1,0 +1,10 @@
+[free]
+name = "Free"
+features = []
+limits = { members = 3 }
+
+[plans.pro]
+name = "Pro"
+prices = ["pri_e2e_monthly"]
+features = ["priority_support"]
+limits = { members = 25 }

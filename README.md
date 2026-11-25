@@ -37,10 +37,10 @@ pnpm dev
 
 ### End-to-end tests
 
-Start the backend with `IDENTITY_TURNSTILE_SECRET=1x0000000000000000000000000000000AA` (Cloudflare's always-passing test secret) and its JSON log written to a file, then:
+Start the backend with `IDENTITY_TURNSTILE_SECRET=1x0000000000000000000000000000000AA` (Cloudflare's always-passing test secret), `BILLING_PLANS_FILE=e2e/plans.toml`, `PADDLE_WEBHOOK_SECRET=pdl_ntfset_e2e` and its JSON log written to a file, then:
 
 ```sh
-VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA pnpm build && pnpm preview
+VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA VITE_PADDLE_CLIENT_TOKEN=test_e2e pnpm build && pnpm preview
 E2E_MAIL_LOG=/path/to/backend.log pnpm e2e
 ```
 
@@ -79,12 +79,12 @@ One-time setup in Cloudflare:
 
 4. Set the hostnames in `wrangler.json` and `APP_PUBLIC_ORIGIN` on the backend to the same origin.
 
-GitHub environments `staging` and `production` need the secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, Zone: Read) and `CLOUDFLARE_ACCOUNT_ID`, and the variable `TURNSTILE_SITE_KEY`. Pushes to `main` deploy to staging; tags `v*` deploy to production. Roll back with `pnpm wrangler rollback --env production`.
+GitHub environments `staging` and `production` need the secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, Zone: Read) and `CLOUDFLARE_ACCOUNT_ID`, and the variables `TURNSTILE_SITE_KEY`, `PADDLE_CLIENT_TOKEN` and `PADDLE_ENVIRONMENT` (`sandbox` or `production`). Approve the app domain in Paddle (Checkout settings) so the overlay can load. Pushes to `main` deploy to staging; tags `v*` deploy to production. Roll back with `pnpm wrangler rollback --env production`.
 
 ## Security notes
 
 - Dependencies are adopted only after 14 days (60 for major versions), enforced by `pnpm-workspace.yaml` and Renovate. Install scripts run only for `esbuild` and `workerd`.
-- The CSP allows one inline style by hash: the stylesheet React Aria injects for press handling. If an upgrade changes it, the browser reports a CSP violation; recompute the hash from that report.
+- The CSP keeps scripts strict and allows inline styles, which Paddle.js and React Aria need. `PLAN.md` §8.1 lists why each third-party host is there.
 - Tokens from email links and OIDC callbacks are removed from the URL in `main.tsx` before anything else runs.
-- Trusted Types: the only allowed script URL is Turnstile's (`src/core/security/trusted-types.ts`). Add new third-party scripts there and to the CSP.
+- Trusted Types (`src/core/security/trusted-types.ts`): only the Turnstile and Paddle script URLs are allowed, and HTML only when it contains no `<`. Add new third-party scripts there and to the CSP, then load them under the production build: any violation fails the end-to-end tests.
 - Step-up and Turnstile challenges are retried by the API client (`src/core/api/client.ts`), so screens never handle them.

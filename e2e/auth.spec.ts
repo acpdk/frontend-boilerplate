@@ -1,4 +1,14 @@
-import { addVirtualAuthenticator, expect, mailLink, PASSWORD, signUp, test, totp, uniqueEmail } from "./support.ts";
+import {
+  addVirtualAuthenticator,
+  expect,
+  mailLink,
+  PASSWORD,
+  signUp,
+  signUpWithForm,
+  test,
+  totp,
+  uniqueEmail,
+} from "./support.ts";
 
 test("redirects to sign-in and rejects a wrong password", async ({ page }) => {
   await page.goto("/settings/security");
@@ -15,7 +25,7 @@ test("account lifecycle: sign-up, passkey, two-step verification, sign-in method
 }) => {
   const email = uniqueEmail();
   await addVirtualAuthenticator(page);
-  await signUp(page, email);
+  await signUpWithForm(page, email);
 
   await page.goto("/settings/security");
   await page.getByLabel("Passkey name").fill("Laptop");

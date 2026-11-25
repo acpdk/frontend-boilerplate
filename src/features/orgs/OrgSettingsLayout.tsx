@@ -1,11 +1,12 @@
 import { Link, Outlet } from "@tanstack/react-router";
 import { m } from "#src/core/i18n/messages.ts";
-import { API_KEYS_MANAGE, AUDIT_VIEW, MEMBERS_READ, useOrg } from "./permissions.ts";
+import { API_KEYS_MANAGE, AUDIT_VIEW, BILLING_READ, MEMBERS_READ, useOrg } from "./permissions.ts";
 
 const tabs = [
   { to: "/o/$orgId/settings/general", label: () => m.org_tab_general },
   { to: "/o/$orgId/settings/members", label: () => m.org_tab_members, permission: MEMBERS_READ },
   { to: "/o/$orgId/settings/roles", label: () => m.org_tab_roles, permission: MEMBERS_READ },
+  { to: "/o/$orgId/settings/billing", label: () => m.org_tab_billing, permission: BILLING_READ },
   { to: "/o/$orgId/settings/api-keys", label: () => m.org_tab_api_keys, permission: API_KEYS_MANAGE },
   { to: "/o/$orgId/settings/audit-log", label: () => m.org_tab_audit_log, permission: AUDIT_VIEW },
 ] as const;

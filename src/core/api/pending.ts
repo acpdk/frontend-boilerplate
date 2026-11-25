@@ -76,3 +76,53 @@ export interface CreatedApiKey {
 export const createdApiKey = (value: unknown): CreatedApiKey => ({ id: text(value, "id"), key: text(value, "key") });
 
 export const acceptedOrgId = (value: unknown): string => text(value, "org_id");
+
+export interface Plan {
+  name: string;
+  prices: string[];
+  features: string[];
+  limits: Record<string, number>;
+}
+
+export interface Catalog {
+  free: Plan;
+  plans: Record<string, Plan>;
+}
+
+function plan(value: unknown): Plan {
+  const limits = field(value, "limits");
+  return {
+    name: text(value, "name"),
+    prices: texts(value, "prices"),
+    features: texts(value, "features"),
+    limits: Object.fromEntries(
+      Object.entries(typeof limits === "object" && limits !== null ? limits : {}).filter(
+        (entry): entry is [string, number] => typeof entry[1] === "number",
+      ),
+    ),
+  };
+}
+
+export const catalog = (value: unknown): Catalog => {
+  const plans = field(value, "plans");
+  return {
+    free: plan(field(value, "free")),
+    plans: Object.fromEntries(
+      Object.entries(typeof plans === "object" && plans !== null ? plans : {}).map(([key, item]) => [key, plan(item)]),
+    ),
+  };
+};
+
+export interface Checkout {
+  customData: Record<string, unknown>;
+  customerId: string | undefined;
+}
+
+export const checkout = (value: unknown): Checkout => {
+  const customData = field(value, "custom_data");
+  const customerId = field(value, "customer_id");
+  if (typeof customData !== "object" || customData === null) {
+    throw unexpected("custom_data");
+  }
+  return { customData: { ...customData }, customerId: typeof customerId === "string" ? customerId : undefined };
+};

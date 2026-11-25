@@ -40,6 +40,8 @@ function defaultText(problem: Problem): string {
       return m.problem_mfa_required;
     case "device-bound-required":
       return m.problem_device_bound;
+    case "upgrade-required":
+      return m.problem_upgrade;
     case "invalid-request":
     case "conflict":
       return problem.detail ?? problem.message;
