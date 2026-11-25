@@ -103,7 +103,7 @@ Decision: **Workers with static assets**, not Pages. Pages is not being shut dow
 | Rollback | `wrangler rollback` / gradual deployments between versions |
 | Runtime pinning | `compatibility_date` fixed in `wrangler.jsonc`, bumped deliberately |
 
-Pitfall to test: a path missing from `run_worker_first` falls back to `index.html` instead of reaching the Worker. Only `/api/*` needs the Worker, and an E2E test asserts that `/api/v1/livez`-style misses return problem JSON, not HTML.
+Pitfall to test: a path missing from `run_worker_first` falls back to `index.html` instead of reaching the Worker. Only `/api/*` needs the Worker, and an E2E test asserts that an unknown `/api/v1/...` path returns problem JSON from the backend, not `index.html`.
 
 ### 3.2 Why React
 
