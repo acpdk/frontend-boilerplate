@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
 const BUDGET_BYTES = 150 * 1024;
-const client = new URL("../dist/client/", import.meta.url);
+const client = new URL("../dist/", import.meta.url);
 const assets = new URL("assets/", client);
 const files = readdirSync(assets).filter((file) => file.endsWith(".js"));
 

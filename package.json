@@ -11,11 +11,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/size-budget.ts",
-    "preview": "vite preview",
+    "build": "vite build && node scripts/precompress.ts && node scripts/size-budget.ts",
+    "preview": "PORT=5173 SITE_ROOT=dist UPSTREAM_HOST=127.0.0.1 caddy run --config deploy/Caddyfile --adapter caddyfile",
     "api": "node scripts/api.ts",
     "check": "biome ci && tsc && vitest run",
-    "check-zone": "node scripts/check-zone.ts",
     "e2e": "playwright test"
   },
   "dependencies": {
@@ -30,7 +29,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",
-    "@cloudflare/vite-plugin": "1.68.0",
     "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-plugin": "1.169.0",
@@ -45,7 +43,6 @@
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vite": "8.3.8",
-    "vitest": "5.1.0",
-    "wrangler": "4.160.0"
+    "vitest": "5.1.0"
   }
 }

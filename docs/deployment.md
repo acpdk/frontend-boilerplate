@@ -1,50 +1,62 @@
 # Deployment
 
-The frontend is one Cloudflare Worker with static assets. Assets are served from the edge; only `/api/*` runs the Worker, which proxies to the backend through Cloudflare Tunnel.
+The frontend runs on the backend's VPS as its own compose stack (`deploy/compose.yaml`, project `frontend`):
+
+- `web` ×2: Caddy serving the built SPA and proxying `/api/v1/*` to the backend's `app:8080`.
+- `cloudflared` ×2: a Cloudflare Tunnel that publishes `app.example.com`. The VPS opens no port.
+
+`web` joins the backend's `backend_edge` network. That is how it reaches `app`, and why the backend trusts the `CF-Connecting-IP` it forwards (the backend's `APP_TRUSTED_PROXIES` is that network). Nothing in the backend's stack or repository changes.
 
 ## Environments
 
-| Environment | Host | Backend `APP_PUBLIC_ORIGIN` | Deployed by |
+| Environment | Host | Image | Backend `APP_PUBLIC_ORIGIN` |
 |---|---|---|---|
-| Local | `http://localhost:5173` | `http://localhost:5173` | `pnpm dev` |
-| Staging | `staging.example.com` | `https://staging.example.com` | push to `main` |
-| Production | `app.example.com` | `https://app.example.com` | tag `v*` |
+| Local | `http://localhost:5173` | `pnpm dev` or `pnpm preview` | `http://localhost:5173` |
+| Staging | `staging.example.com` | `ghcr.io/<repo>:staging` | `https://staging.example.com` |
+| Production | `app.example.com` | `ghcr.io/<repo>:vX.Y.Z` | `https://app.example.com` |
 
-Session cookies, the CSRF check and the passkey relying party all depend on `APP_PUBLIC_ORIGIN`, so each environment needs its own backend origin.
+Session cookies, the CSRF check and the passkey relying party all depend on `APP_PUBLIC_ORIGIN`, so it must equal the frontend host.
 
-## Cloudflare setup
+## First deploy
 
-Do this once per environment.
+On the VPS, with the backend stack already running:
 
-1. **Zone.** The app host and the backend origin host (`origin.example.com`) must be in the same Cloudflare zone. Only then do Worker subrequests keep the visitor's IP in `CF-Connecting-IP`, which the backend uses for rate limits and new-network alerts. `pnpm check-zone` enforces this on every deploy.
-2. **Access.** Create an Access service token and add it to the Access policy of the origin hostname.
-3. **Worker secrets.**
+```sh
+git clone <frontend repository> /opt/frontend && cd /opt/frontend/deploy
+cloudflared tunnel create frontend
+cp ~/.cloudflared/<tunnel-id>.json secrets/cloudflared_credentials.json
+chmod 700 secrets && chmod 600 secrets/cloudflared_credentials.json
+cloudflared tunnel route dns frontend app.example.com
+cp .env.example .env
+```
+
+Then:
+
+1. Put the tunnel id and the app host in `cloudflared/config.yaml`.
+2. Set `WEB_IMAGE` in `.env` to the digest printed by the release job.
+3. Start the stack:
 
    ```sh
-   pnpm wrangler secret put CF_ACCESS_CLIENT_ID --env production
-   pnpm wrangler secret put CF_ACCESS_CLIENT_SECRET --env production
+   docker compose --env-file .env up -d --wait
    ```
 
-4. **Hostnames.** Set the custom domain and `ORIGIN_URL` for each environment in `wrangler.json`.
-5. **Webhooks.** Point the Paddle notification destination at `https://app.example.com/api/v1/webhooks/paddle` and the Resend webhook at `https://app.example.com/api/v1/webhooks/resend`, as the backend documents. The Worker forwards them with their signature headers; the backend verifies them.
-6. **Edge rules.** Add WAF managed rules and a rate limiting rule on `/api/*`. HSTS with preload is set at the zone.
+## Cloudflare
+
+- **Cache.** `/assets/*` is sent with `Cache-Control: public, max-age=31536000, immutable`; keep the default cache behavior (or a cache rule that respects origin headers) so the edge serves them. Pages are `no-cache`; API responses are `no-store`.
+- **Security.** WAF managed rules, a rate limiting rule on `/api/*`, HSTS with preload on the zone.
+- **Webhooks.** Point the Paddle notification destination at `https://app.example.com/api/v1/webhooks/paddle` and the Resend webhook at `https://app.example.com/api/v1/webhooks/resend`, as the backend documents. Caddy forwards them with their signature headers; the backend verifies them.
 
 ## Third-party services
 
 | Service | What to configure |
 |---|---|
 | Paddle | Client-side token and environment (`PADDLE_CLIENT_TOKEN`, `PADDLE_ENVIRONMENT`); approve the app domain under Checkout settings |
-| Turnstile | Required: the backend refuses to start in production without its secret. A widget for the app and staging hosts; the site key goes in `TURNSTILE_SITE_KEY`, the secret in the backend |
+| Turnstile | Required: the backend refuses to start in production without its secret. A widget for the app and staging hosts; the site key goes in `TURNSTILE_SITE_KEY` |
 | Google (OIDC) | Redirect URI `https://app.example.com/auth/callback/google` |
 
 ## GitHub
 
-Create the environments `staging` and `production` with:
-
-- secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, Zone: Read) and `CLOUDFLARE_ACCOUNT_ID`;
-- variables `TURNSTILE_SITE_KEY`, `PADDLE_CLIENT_TOKEN` and `PADDLE_ENVIRONMENT`.
-
-Protect `production` with required reviewers. The deploy workflow runs `pnpm check`, builds for the target environment, checks the zone, then runs `wrangler deploy`.
+Create the environments `staging` and `production` with the variables `TURNSTILE_SITE_KEY`, `PADDLE_CLIENT_TOKEN` and `PADDLE_ENVIRONMENT`; they are compiled into the image. Protect `production` with required reviewers. `release.yml` needs no other secret: it pushes to GHCR with the workflow token.
 
 ## Release
 
@@ -53,10 +65,14 @@ git tag v1.2.0
 git push origin v1.2.0
 ```
 
-## Rollback
+The release job builds the image with the production variables, pushes it with an SBOM and provenance, and prints `WEB_IMAGE=ghcr.io/<repo>@sha256:...` in its summary. On the VPS:
 
 ```sh
-pnpm wrangler rollback --env production
+cd /opt/frontend/deploy
+sed -i "s|^WEB_IMAGE=.*|WEB_IMAGE=ghcr.io/<repo>@sha256:...|" .env
+docker compose --env-file .env up -d --wait
 ```
 
-The API stays compatible within `/api/v1`, so rolling back the frontend alone is safe.
+## Rollback
+
+Set `WEB_IMAGE` to the previous digest and run `docker compose --env-file .env up -d --wait`. The API stays compatible within `/api/v1`, so rolling back the frontend alone is safe.

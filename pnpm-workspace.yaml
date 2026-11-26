@@ -5,4 +5,3 @@ blockExoticSubdeps: true
 engineStrict: true
 allowBuilds:
   esbuild: true
-  workerd: true

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0
+
+The frontend now runs on the backend's VPS instead of Cloudflare Workers.
+
+- `Dockerfile`: Caddy 2.11.9 and the built SPA on the backend's distroless base image, non-root, read-only.
+- `deploy/Caddyfile`: page and asset security headers, precompressed static files, immutable `/assets/*`, SPA fallback, `/api/v1/*` proxied to the backend replicas with least-connections balancing and retries on connection failure, RFC 9457 errors.
+- `deploy/compose.yaml`: `web` ×2 and `cloudflared` ×2 with its own tunnel; `web` joins the backend's `backend_edge` network. The backend's stack is unchanged.
+- `pnpm build` precompresses assets; `pnpm preview` runs Caddy with the production configuration; `pnpm dev` proxies `/api` through Vite.
+- CI builds the image and validates the Caddyfile; `release.yml` pushes images to GHCR with SBOM and provenance.
+- Removed the Worker proxy, Wrangler, `@cloudflare/vite-plugin`, `_headers`, the Access service token and the same-zone check.
+
 ## 0.6.3
 
 Follows backend `9d6e05a` (same OpenAPI contract, new behavior in untyped responses):

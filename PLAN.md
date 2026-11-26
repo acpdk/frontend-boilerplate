@@ -1,6 +1,6 @@
 # Frontend Boilerplate — Implementation Plan
 
-Web frontend foundation for subscription SaaS products built on [`backend-boilerplate`](https://github.com/acpdk/backend-boilerplate). A React single-page application served as static assets by a Cloudflare Worker, which also proxies `/api/*` to the backend through Cloudflare Tunnel. The browser talks to one origin only.
+Web frontend foundation for subscription SaaS products built on [`backend-boilerplate`](https://github.com/acpdk/backend-boilerplate). A React single-page application served from the backend's VPS by a hardened Caddy container, which also proxies `/api/*` to the backend over the host's private Docker network. Cloudflare Tunnel is the only way in. The browser talks to one origin only.
 
 Status: design approved for implementation. Research pass: 2026-11-25, against backend commit `1e1c157`.
 
@@ -15,7 +15,7 @@ Status: design approved for implementation. Research pass: 2026-11-25, against b
 | Complete | Every user-facing backend flow has a screen: sign-in methods, MFA, passkeys, organizations, roles, invitations, API keys, billing, privacy, audit |
 | Secure by default | No credentials in JavaScript, strict CSP, fail-closed proxy, no third-party scripts outside billing and challenge screens |
 | Privacy compliant | GPC forwarded, consent UI backed by the backend, no analytics or external fonts by default |
-| Fast | Initial JS ≤ 150 KB gzip; sign-in LCP < 1.5 s on 4G; static assets never invoke the Worker |
+| Fast | First load ≤ 150 KB gzip; sign-in LCP < 1.5 s on 4G; one private-network hop from the web server to the API; hashed assets cached at the edge |
 | Minimal | Smallest dependency set and code surface that meets the goals above |
 
 Non-goals: server-side rendering, React Server Components, a public marketing site (see §14), a custom component library, global client state stores, GraphQL.
@@ -57,8 +57,8 @@ These rules apply to every line in the repository. They mirror the backend.
 | All routes under `/api/v1`; contract committed as `openapi.json` | Typed client generated with `openapi-typescript` |
 | Session is the `__Host-session` cookie (`Secure; HttpOnly; SameSite=Lax`); no JWT | The frontend never holds a credential. Same origin is mandatory |
 | CSRF guard: unsafe requests with cookies need `Sec-Fetch-Site: same-origin` or `Origin == APP_PUBLIC_ORIGIN` | The proxy forwards `Origin` and `Sec-Fetch-*` unchanged. `APP_PUBLIC_ORIGIN` equals the app domain |
-| Client IP comes only from `CF-Connecting-IP` | The backend origin is in the **same Cloudflare zone** as the app, so Worker subrequests keep the visitor IP |
-| `origin.example.com` requires Cloudflare Access | The proxy adds the Access service token from Worker secrets |
+| Client IP comes only from `CF-Connecting-IP`, trusted from the `edge` network (`APP_TRUSTED_PROXIES: 172.30.0.0/24`) | The web container joins the backend's `edge` network, so its requests are trusted, and it passes on the header cloudflared received from Cloudflare |
+| The backend's compose stack (`name: backend`) exposes `app:8080` on the `backend_edge` network and its own tunnel for `origin.`, `admin.` and `ssh.` | The frontend runs as its own compose stack with its own tunnel for `app.example.com`; it changes nothing in the backend's stack |
 | WebAuthn RP id is the host of `APP_PUBLIC_ORIGIN` | Passkeys work only on the real app host, never on preview URLs |
 | Email links: `/verify-email`, `/reset-password`, `/magic-link`, `/accept-invitation`, token in `#token=` | Fixed routes. The fragment is read once and removed from the URL |
 | OIDC redirect URI `/auth/callback/{provider}` | Fixed route. `code` and `state` are read once and removed from the URL |
@@ -98,8 +98,8 @@ Exact versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. A rel
 |---|---|
 | Language | TypeScript 5.9, strict. TypeScript 7 (native compiler) is adopted once `openapi-typescript` supports it: TypeScript 7 has no JavaScript compiler API yet |
 | UI | React 19, client-only |
-| Build | Vite with `@cloudflare/vite-plugin` (the dev server runs the Worker in workerd) |
-| Hosting | Cloudflare Workers with static assets |
+| Build | Vite; the dev server proxies `/api` to the local backend |
+| Hosting | The backend's VPS: Caddy 2.11 on the backend's distroless base image, behind its own Cloudflare Tunnel |
 | Routing | TanStack Router, file based, typed params and search |
 | Server state | TanStack Query |
 | API client | `openapi-typescript` (types) + `openapi-fetch` (runtime) |
@@ -111,9 +111,8 @@ Exact versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. A rel
 | Bot challenge | Turnstile script, explicit render |
 | Lint and format | Biome |
 | Unit and component tests | Vitest, Testing Library, MSW |
-| Worker tests | Vitest in Node. The proxy uses only web-standard APIs, so it runs unchanged in Node and workerd; workerd itself is exercised by `pnpm dev` and `pnpm preview` |
 | End-to-end and accessibility | Playwright with `axe-core`, virtual WebAuthn authenticator |
-| Package manager | pnpm 12 with `minimumReleaseAge`, `trustPolicy: no-downgrade`, `strictDepBuilds` and an `allowBuilds` list (`esbuild`, `workerd`) |
+| Package manager | pnpm 12 with `minimumReleaseAge`, `trustPolicy: no-downgrade`, `strictDepBuilds` and an `allowBuilds` list (`esbuild`) |
 | Tool runtime | Node.js active LTS pinned in `.nvmrc` and `engines` |
 | Dependency updates | Renovate, 14-day minimum release age, weekly grouped PRs, no automerge for runtime packages |
 
@@ -123,7 +122,8 @@ No form library, no validation library, no date library, no state library, no We
 
 ### 4.1 Why these choices
 
-- **Workers with static assets over Pages.** Pages is still supported, but Cloudflare steers new projects to Workers and ships new features there. Workers provides everything needed today: `not_found_handling: "single-page-application"`, `run_worker_first: ["/api/*"]`, `_headers`, secrets, version previews, rollback and a pinned `compatibility_date`.
+- **Self-hosted on the backend's VPS.** The frontend runs next to the backend, so an API call is one hop on a private Docker network instead of a round trip through Cloudflare, and nothing depends on a second hosting platform. Cloudflare still sits in front: TLS, WAF, DDoS protection and edge caching of the hashed assets, reached through a tunnel with no open port on the VPS.
+- **Caddy as the web server.** Memory-safe (Go), one static binary, and a short configuration (`deploy/Caddyfile`) that covers static files with precompressed variants, the SPA fallback, security headers and a load-balanced reverse proxy with retries on connection failure. It runs as a non-root user on a read-only file system, with its admin API off.
 - **React as a client-only SPA.** Largest ecosystem and maintenance pool, first-class libraries for every integration this plan needs. Running no React on the server removes the attack surface of server rendering (the 2025 Server Components RCE class does not apply).
 - **No SSR or Astro for the app.** The app is a stateful, authenticated screen tree; server rendering would put the session at the edge and add a hop to every page. Astro is reserved for a future public site (§14).
 
@@ -138,15 +138,16 @@ Browsers released in the last 2 years (Chrome, Edge, Firefox, Safari, including 
 ### 5.1 Request flow
 
 ```
-Browser ──HTTPS──▶ app.example.com  (Worker with static assets)
-                     ├─ /*       assets from the edge, SPA fallback to index.html, no Worker invocation
-                     └─ /api/*   Worker proxy
-                                   + Access service token
-                                   forwards an allowlist of headers
-                                   ▼
-                          origin.example.com  (same zone, Cloudflare Access)
-                                   ▼  Cloudflare Tunnel
-                                 backend app:8080
+Browser ──HTTPS──▶ Cloudflare edge (app.example.com: TLS, WAF, cache for /assets/*)
+                     ▼  frontend tunnel (QUIC, outbound only)
+VPS ┌───────────────────────────────────────────────────────────────┐
+    │ frontend stack: cloudflared ×2 ──h2c──▶ web ×2 (Caddy)        │
+    │                                     ├─ /assets/*  precompressed, immutable
+    │                                     ├─ /*        index.html, no-cache
+    │                                     └─ /api/v1/* ──▶ app:8080 ×2
+    │ backend stack:  app ×2, postgres, vault-db, backups, own tunnel│
+    └───────────────────────────────────────────────────────────────┘
+          web joins the backend's `edge` network (172.30.0.0/24)
 ```
 
 ### 5.2 Repository layout
@@ -162,19 +163,21 @@ Browser ──HTTPS──▶ app.example.com  (Worker with static assets)
 ├── biome.json
 ├── vite.config.ts
 ├── vitest.config.ts
-├── wrangler.json                 development defaults, env.staging, env.production
+├── Dockerfile                    Caddy binary + built SPA on the backend's distroless base
+├── .dockerignore                 only dist/ and the Caddyfile enter the image
 ├── pnpm-workspace.yaml           supply-chain settings
 ├── renovate.json
 ├── openapi.json                  backend contract
 ├── openapi.lock                  backend commit and SHA-256 of openapi.json
-├── scripts/                      size budget, same-zone check
+├── scripts/                      contract types, precompression, size budget
 ├── public/
-│   ├── _headers
 │   └── .well-known/security.txt
-├── worker/
-│   ├── index.ts                  fetch handler
-│   ├── proxy.ts
-│   └── proxy.test.ts
+├── deploy/
+│   ├── Caddyfile                 static files, security headers, /api proxy
+│   ├── compose.yaml              web ×2 and cloudflared ×2, joined to backend_edge
+│   ├── cloudflared/config.yaml   tunnel ingress for the app host
+│   ├── .env.example              WEB_IMAGE digest
+│   └── secrets/                  tunnel credentials (not committed)
 ├── src/
 │   ├── main.tsx
 │   ├── router.tsx
@@ -209,12 +212,10 @@ Browser ──HTTPS──▶ app.example.com  (Worker with static assets)
 │       ├── messages/             product messages, en.ts and es.ts
 │       ├── features/
 │       └── theme.css
-├── e2e/
-│   ├── compose.yaml              backend image + PostgreSQL for tests
-│   └── *.spec.ts
+├── e2e/                          Playwright specs, Paddle stub, test plans
 └── .github/workflows/
-    ├── ci.yml
-    └── deploy.yml
+    ├── ci.yml                    checks, contract, budgets, image build and Caddyfile validation
+    └── release.yml               image to GHCR with SBOM and provenance
 ```
 
 ### 5.3 Feature folders
@@ -270,84 +271,35 @@ export const product: Product = {
 
 ---
 
-## 6. Edge Worker
+## 6. Web server
 
-### 6.1 Configuration
+### 6.1 Image
 
-`wrangler.json` holds development defaults at the top level and one block per deployed environment. The Vite plugin sets the assets directory and selects the environment from `CLOUDFLARE_ENV` at build time.
+`Dockerfile` copies the official Caddy 2.11.9 binary into `gcr.io/distroless/cc-debian13:nonroot`, the same base image (same digest) as the backend, so the layers are shared on the VPS. The image holds only the binary, `deploy/Caddyfile` and `dist/`. It runs as `nonroot`, and the compose file adds a read-only root file system, a `tmpfs` for `/tmp`, no capabilities and `no-new-privileges`, as the backend does.
 
-```json
-{
-  "name": "app",
-  "main": "worker/index.ts",
-  "compatibility_date": "2026-11-01",
-  "assets": { "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
-  "vars": { "ORIGIN_URL": "http://localhost:8080" },
-  "env": {
-    "staging": { "routes": [{ "pattern": "staging.example.com", "custom_domain": true }], "vars": { "ORIGIN_URL": "https://origin-staging.example.com" } },
-    "production": { "routes": [{ "pattern": "app.example.com", "custom_domain": true }], "vars": { "ORIGIN_URL": "https://origin.example.com" } }
-  }
-}
-```
+### 6.2 Caddyfile
 
-Secrets: `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` (`.dev.vars` locally).
+`deploy/Caddyfile` is the whole server:
 
-### 6.2 Proxy
+| Path | Behavior |
+|---|---|
+| `/api/v1/*` | Reverse proxy to `app:8080`: A records refreshed every 5 s, least-connections balancing across the backend replicas, two retries on connection failure (a request that reached the backend is never replayed), 2 s dial and 15 s response-header timeouts, 1 MB body limit |
+| `/api/*` (other) | `404` problem |
+| `/assets/*` | Hashed files with `Cache-Control: public, max-age=31536000, immutable`, served from precompressed `.br`/`.gz` variants; a missing asset is a real `404`, never `index.html` |
+| everything else | `index.html` (SPA fallback) with `Cache-Control: no-cache` |
+| errors | `413` and `502` as RFC 9457 problems |
 
-The whole proxy is one small file:
+Rules:
 
-```ts
-const requestHeaders = [
-  "accept-language",
-  "authorization",
-  "content-length",
-  "content-type",
-  "cookie",
-  "origin",
-  "paddle-signature",
-  "sec-fetch-site",
-  "sec-gpc",
-  "svix-id",
-  "svix-signature",
-  "svix-timestamp",
-  "user-agent",
-  "x-turnstile-token",
-];
+1. API responses pass through unchanged, so the backend's own headers (`no-store`, `nosniff`, `default-src 'none'`) reach the browser. The page headers (§8.1) apply to everything else.
+2. Request headers pass through. Cloudflare sets `CF-Connecting-IP` and cloudflared forwards it; the web container has no published port, so only cloudflared reaches it, and the backend trusts it because it sits on the `edge` network.
+3. The admin API, config persistence and automatic HTTPS are off; TLS ends at Cloudflare. `Server` is removed.
+4. cloudflared talks to Caddy over h2c (`http2Origin: true`).
+5. Access logs are off: the backend logs requests without personal data, and a second log would record full client IPs.
 
-export async function proxy(request: Request, env: Env): Promise<Response> {
-  const url = new URL(request.url);
-  if (!url.pathname.startsWith("/api/v1/")) {
-    return problem(404, "not-found", "Not found");
-  }
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
-    return problem(413, "payload-too-large", "Payload too large");
-  }
-  const headers = pick(request.headers, requestHeaders);
-  headers.set("cf-access-client-id", env.CF_ACCESS_CLIENT_ID);
-  headers.set("cf-access-client-secret", env.CF_ACCESS_CLIENT_SECRET);
-  try {
-    return await fetch(new URL(url.pathname + url.search, env.ORIGIN_URL), {
-      method: request.method,
-      headers,
-      body: request.body,
-      redirect: "manual",
-    });
-  } catch {
-    return problem(502, "unavailable", "Service unavailable");
-  }
-}
-```
+### 6.3 Compose stack
 
-Rules it enforces:
-
-1. Fixed target from config; the request never chooses the host.
-2. Request headers are an allowlist of exactly what the backend reads, including `Authorization` for API keys and the Paddle and Svix webhook signatures. Incoming `cf-access-*` headers are never forwarded. Responses pass through unchanged, so the backend's own security headers reach the browser.
-3. Paths outside `/api/v1/` are refused.
-4. `CF-Connecting-IP` is left to Cloudflare. The deploy job fails if `ORIGIN_URL` is not in the zone of the app domain.
-5. No caching. Backend responses are `no-store`.
-6. Every proxy error is RFC 9457, so the client has one error path.
-
----
+`deploy/compose.yaml` (`name: frontend`) runs `web` ×2 and `cloudflared` ×2 with the backend's hardening. `web` joins `backend_edge` (external) to reach `app` and a private `tunnel` network shared only with its cloudflared. The cloudflared image is the one the backend pins. Releases set `WEB_IMAGE` to a digest; rollback is setting the previous digest.
 
 ## 7. Client Core
 
@@ -413,18 +365,17 @@ One pattern: a native `<form>` with HTML constraints, `FormData` read in the sub
 
 ## 8. Security
 
-### 8.1 Headers (`public/_headers`)
+### 8.1 Headers (`deploy/Caddyfile`, `(security)` snippet)
+
+Every page and asset response carries:
 
 ```
-/*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://cdn.paddle.com; style-src 'self' 'unsafe-inline' https://cdn.paddle.com https://sandbox-cdn.paddle.com; img-src 'self' data:; font-src 'self'; connect-src 'self' https://*.paddle.com; frame-src https://challenges.cloudflare.com https://*.paddle.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types default; upgrade-insecure-requests
-  Cross-Origin-Opener-Policy: same-origin-allow-popups
-  Cross-Origin-Resource-Policy: same-origin
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self "https://buy.paddle.com" "https://sandbox-buy.paddle.com"), publickey-credentials-get=(self), publickey-credentials-create=(self)
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://cdn.paddle.com; style-src 'self' 'unsafe-inline' https://cdn.paddle.com https://sandbox-cdn.paddle.com; img-src 'self' data:; font-src 'self'; connect-src 'self' https://*.paddle.com; frame-src https://challenges.cloudflare.com https://*.paddle.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types default; upgrade-insecure-requests
+Cross-Origin-Opener-Policy: same-origin-allow-popups
+Cross-Origin-Resource-Policy: same-origin
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self "https://buy.paddle.com" "https://sandbox-buy.paddle.com"), publickey-credentials-get=(self), publickey-credentials-create=(self)
 ```
 
 Why each third-party entry exists:
@@ -439,7 +390,7 @@ Why each third-party entry exists:
 | `Permissions-Policy: payment=(self "https://buy.paddle.com" "https://sandbox-buy.paddle.com")` | Apple Pay and Google Pay inside the Paddle checkout frame (`allow="payment"`) |
 | `Cross-Origin-Opener-Policy: same-origin-allow-popups` | Payment popups opened from the checkout (PayPal) keep their opener |
 
-Scripts stay strict: no inline scripts, no `eval`, three allowed hosts, and a Trusted Types `default` policy that allows exactly two script URLs and HTML only when it contains no `<` (CSS text, never markup). `'unsafe-inline'` for styles is the one concession; exploiting it needs an HTML injection first, which Trusted Types blocks. Paddle.js was loaded for real under this policy with zero violations (see phase 4). HSTS with preload is set at Cloudflare. A CSP reporting endpoint waits for the backend `client-errors` endpoint.
+Scripts stay strict: no inline scripts, no `eval`, three allowed hosts, and a Trusted Types `default` policy that allows exactly two script URLs and HTML only when it contains no `<` (CSS text, never markup). `'unsafe-inline'` for styles is the one concession; exploiting it needs an HTML injection first, which Trusted Types blocks. Paddle.js was loaded for real under this policy with zero violations (see phase 4). HSTS with preload is set at Cloudflare.
 
 ### 8.2 Client rules
 
@@ -466,10 +417,11 @@ Cookies, the CSRF check and the WebAuthn RP id all depend on `APP_PUBLIC_ORIGIN`
 
 | Environment | Frontend | Backend | Scope |
 |---|---|---|---|
-| Local | `http://localhost:5173` | Docker, `APP_PUBLIC_ORIGIN=http://localhost:5173` | Full flows |
-| Preview | Worker version preview URL, behind Cloudflare Access | MSW mocks from `openapi.json` | UI review, with a "mock data" banner |
-| Staging | `staging.example.com` | Staging backend, Paddle sandbox | Full flows |
-| Production | `app.example.com` | Production backend | Full flows |
+| Local | `pnpm dev` (Vite) or `pnpm preview` (Caddy with the production Caddyfile) on `http://localhost:5173` | Local backend, `APP_PUBLIC_ORIGIN=http://localhost:5173` | Full flows |
+| Staging | `staging.example.com`, image tag `staging` | Staging VPS, Paddle sandbox | Full flows |
+| Production | `app.example.com`, image tag `vX.Y.Z` pinned by digest | Production VPS | Full flows |
+
+Each environment is one VPS running the backend stack and the frontend stack side by side.
 
 ---
 
@@ -478,11 +430,10 @@ Cookies, the CSRF check and the WebAuthn RP id all depend on `APP_PUBLIC_ORIGIN`
 | Layer | Tooling | Covers |
 |---|---|---|
 | Types and lint | `tsc`, Biome | Contract and code rules |
-| Unit and component | Vitest, Testing Library, MSW | Problem handling, guards, forms, gates |
-| Worker | Vitest | Header allowlist, webhook and API key forwarding, refused paths, secrets, error shape |
-| End to end | Playwright against the real backend | Sign-up → verify → sign-in → TOTP → passkey → invite → role change → checkout (Paddle mocked) → export → erasure |
-| Accessibility | axe in every E2E route | WCAG 2.2 AA |
-| Budgets | `scripts/size-budget.ts` (gzip of the static import closure of the entry plus the route chunks of each landing page), Lighthouse CI | 150 KB for the first load of sign-in and of the signed-in home, performance ≥ 95 on sign-in |
+| Unit and component | Vitest, Testing Library | Problem handling, recovery, parsers, guards |
+| Server configuration | `caddy validate` on the built image in CI; end-to-end tests through `pnpm preview` | Caddyfile syntax, headers, proxying, SPA fallback |
+| End to end | Playwright against the real backend through Caddy | Sign-up → verify → sign-in → TOTP → passkey → invite → role change → checkout (Paddle stubbed, webhook through the app host) → export → erasure |
+| Budgets | `scripts/size-budget.ts` (gzip of the static import closure of the entry plus the route chunks of each landing page) | 150 KB for the first load of sign-in and of the signed-in home |
 
 ---
 
@@ -492,32 +443,32 @@ Cookies, the CSRF check and the WebAuthn RP id all depend on `APP_PUBLIC_ORIGIN`
 
 | Script | Does |
 |---|---|
-| `pnpm dev` | Vite with the Worker in workerd, proxying to the local backend |
+| `pnpm dev` | Vite dev server, proxying `/api` to the local backend |
 | `pnpm api` | Regenerates `src/core/api/schema.d.ts` from `openapi.json` |
 | `pnpm check` | Biome, `tsc`, Vitest |
-| `pnpm build` | Production build and size budget |
-| `pnpm preview` | Production build served by workerd with the real `_headers` |
-| `pnpm check-zone` | Same-zone check against the built configuration |
-| `pnpm e2e` | Playwright with `e2e/compose.yaml` (phase 2) |
+| `pnpm build` | Production build, precompression (`.br`, `.gz`) and size budget |
+| `pnpm preview` | Caddy with `deploy/Caddyfile`, serving `dist/` and proxying to the local backend |
+| `pnpm e2e` | Playwright against a running frontend and backend |
 
 ### 11.2 Pipeline
 
 | Stage | Gate |
 |---|---|
-| PR | `check`, contract diff (`pnpm api` must not change files), `e2e`, budgets, `pnpm audit`, `zizmor` |
-| Merge to `main` | `wrangler versions upload`, then deploy to staging |
-| Release tag | Same-zone check, `wrangler deploy` to production |
-| Rollback | `wrangler rollback` to the previous version |
+| Every push | `check`, contract diff (`pnpm api` must not change files), build with budgets, image build and `caddy validate`, `pnpm audit`, `zizmor` |
+| Push to `main` | `release.yml` builds with the staging variables and pushes `ghcr.io/<repo>:staging` with SBOM and provenance |
+| Tag `v*` | Same with the production variables, pushed as `ghcr.io/<repo>:vX.Y.Z`; the job summary prints the digest |
+| Deploy | On the VPS: set `WEB_IMAGE` to the digest, `docker compose up -d` |
+| Rollback | Set the previous digest, `docker compose up -d` |
 
-### 11.3 Cloudflare setup
+### 11.3 VPS and Cloudflare setup
 
-1. Worker custom domain `app.example.com`, in the same zone as `origin.example.com`.
-2. Access service token for the Worker, allowed by the `origin.` Access policy.
+1. The backend stack is running (its `backend_edge` network must exist).
+2. `cloudflared tunnel create frontend`; copy the credentials to `deploy/secrets/cloudflared_credentials.json`; set the tunnel id and host in `deploy/cloudflared/config.yaml`; route `app.example.com` to the tunnel.
 3. Backend `APP_PUBLIC_ORIGIN=https://app.example.com`.
-4. Paddle and Resend webhooks on `https://app.example.com/api/v1/webhooks/{paddle,resend}`, as the backend documents; the Worker forwards them.
+4. Paddle and Resend webhooks on `https://app.example.com/api/v1/webhooks/{paddle,resend}`, as the backend documents; Caddy forwards them.
 5. Google OAuth redirect URI `https://app.example.com/auth/callback/google`.
-6. Turnstile widget for the app and staging hosts.
-7. WAF and rate limiting rules on `/api/*` as the first layer.
+6. Turnstile widget for the app host (the backend requires it in production).
+7. Cloudflare: cache rule for `/assets/*` (respect origin cache headers), WAF managed rules and a rate limiting rule on `/api/*`, HSTS with preload.
 
 ---
 
@@ -616,28 +567,26 @@ Exit check: an independent agent built the example `notes` screen (the frontend 
 
 | Topic | Decision |
 |---|---|
-| Hosting | Cloudflare Workers with static assets; the Worker runs only on `/api/*` |
+| Hosting | The backend's VPS: Caddy container next to the backend, own Cloudflare Tunnel, no open port |
 | Rendering | Client-only React SPA; no SSR, no Server Components |
-| API origin | Same origin `/api`, proxied to `origin.example.com` in the same zone |
+| API origin | Same origin `/api`, proxied by Caddy to `app:8080` on the backend's private network |
 | Authentication | Backend cookie only; the frontend holds no credentials |
 | Contract | `openapi.json` pinned to a backend tag; generated types checked in CI |
 | Dependencies | Seven runtime packages; native platform APIs before libraries |
-| Previews | Mock-backed and Access-protected; full flows on staging |
+| Releases | Images on GHCR pinned by digest; staging from `main`, production from tags |
 | Locales | `en`, `es` |
 
 ## 14. Future
 
-- **Public website.** A separate Astro project (static output) on `www.example.com`, deployed as its own Worker. It shares design tokens with the app and never handles the session. Astro is owned by Cloudflare since January 2026, remains MIT licensed, and runs its dev server on workerd.
+- **Public website.** A separate Astro project (static output) on `www.example.com`, served by its own static container on the same VPS. It shares design tokens with the app and never handles the session.
 - **Realtime updates.** If the backend ever exposes server-sent events, post-checkout polling can follow them; until then polling is the design.
 
 ## 15. References
 
-- Backend: `README.md`, `PLAN.md`, `crates/kernel/src/http.rs`, `modules/identity/src/{cookies,service,oidc}.rs`, `deploy/cloudflared/config.yaml`, `openapi.json`
-- Workers static assets routing — https://developers.cloudflare.com/workers/static-assets/routing/worker-script/
-- Wrangler configuration — https://developers.cloudflare.com/workers/wrangler/configuration/
-- Workers vs Pages compatibility matrix — https://developers.cloudflare.com/workers/static-assets/compatibility-matrix
+- Backend: `README.md`, `PLAN.md`, `crates/kernel/src/http.rs`, `modules/identity/src/{cookies,service,oidc}.rs`, `deploy/compose.yaml`, `deploy/cloudflared/config.yaml`, `openapi.json`
+- Caddy documentation — https://caddyserver.com/docs/caddyfile
+- Cloudflare Tunnel — https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
 - Cloudflare HTTP request headers — https://developers.cloudflare.com/fundamentals/reference/http-request-headers/
-- Cloudflare acquires Astro — https://secure.businesswire.com/news/home/20260116386991/en/Cloudflare-Acquires-Astro-to-Accelerate-the-Future-of-High-Performance-Web-Development
 - Paddle webhook signature verification — https://developer.paddle.com/webhooks/signature-verification
 
 ## 16. Audit (2026-11-25)
@@ -660,3 +609,16 @@ A full review of the code (an independent reviewer plus a configuration and bund
 | A member without `billing.read` saw an upgrade prompt in a paid organization | `RequireFeature` renders nothing on `403` |
 | The member role picker kept an unsaved role after an error and offered "Owner" to non-owners | It resets on error and lists "Owner" only for owners |
 | The proxy refused webhooks and dropped `Authorization`, although the backend expects Paddle and Resend webhooks and API-key clients on the app host; it also stripped the backend's security headers from responses | The proxy forwards webhooks with their signatures and API keys, and returns backend responses unchanged; the checkout test now delivers its webhook through the app host |
+
+## 17. Moving to the VPS (2026-11-26)
+
+The frontend moved from Cloudflare Workers to the backend's VPS. Removed: the Worker proxy, Wrangler, `@cloudflare/vite-plugin`, `_headers`, the Access service token and the same-zone check. Added: `Dockerfile`, `deploy/` (Caddyfile, compose stack, tunnel config), precompression at build time, the image job in CI and `release.yml`.
+
+What stayed the same: the SPA, the same-origin `/api`, the security headers and Trusted Types, the budgets, and every end-to-end test.
+
+What improved:
+
+- An API call is one hop on a Docker network instead of Worker → Cloudflare → tunnel → VPS.
+- No Access service token to store or rotate; the backend's own network trust (`APP_TRUSTED_PROXIES`) covers the client IP.
+- Static files are compressed once at build time; Cloudflare caches `/assets/*`, so the VPS serves them rarely.
+- The backend replicas are load balanced with retries on connection failure, so rolling restarts do not fail requests.
