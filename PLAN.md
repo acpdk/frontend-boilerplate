@@ -141,7 +141,7 @@ Browsers released in the last 2 years (Chrome, Edge, Firefox, Safari, including 
 Browser ──HTTPS──▶ Cloudflare edge (app.example.com: TLS, WAF, cache for /assets/*)
                      ▼  frontend tunnel (QUIC, outbound only)
 VPS ┌───────────────────────────────────────────────────────────────┐
-    │ frontend stack: cloudflared ×2 ──h2c──▶ web ×2 (Caddy)        │
+    │ frontend stack: cloudflared ×2 ──────▶ web ×2 (Caddy)        │
     │                                     ├─ /assets/*  precompressed, immutable
     │                                     ├─ /*        index.html, no-cache
     │                                     └─ /api/v1/* ──▶ app:8080 ×2
@@ -283,9 +283,9 @@ export const product: Product = {
 
 | Path | Behavior |
 |---|---|
-| `/api/v1/*` | Reverse proxy to `app:8080`: A records refreshed every 5 s, least-connections balancing across the backend replicas, two retries on connection failure (a request that reached the backend is never replayed), 2 s dial and 15 s response-header timeouts, 1 MB body limit |
+| `/api/v1/*` | Reverse proxy to `app:8080`: A records refreshed every 5 s, least-connections balancing across the backend replicas, up to two retries (requests other than `GET` only when the connection could not be opened, so they are never replayed; `GET`s, which are read-only here, also after a transport error), 2 s dial and 15 s response-header timeouts, 1 MiB body limit (the backend's own limit) |
 | `/api/*` (other) | `404` problem |
-| `/assets/*` | Hashed files with `Cache-Control: public, max-age=31536000, immutable`, served from precompressed `.br`/`.gz` variants; a missing asset is a real `404`, never `index.html` |
+| `/assets/*` | Hashed files with `Cache-Control: public, max-age=31536000, immutable` (deferred, so it is only sent with a file), served from precompressed `.br`/`.gz` variants; a missing asset is a `404` with `no-store`, never `index.html` and never cacheable |
 | everything else | `index.html` (SPA fallback) with `Cache-Control: no-cache` |
 | errors | `413` and `502` as RFC 9457 problems |
 
@@ -293,8 +293,8 @@ Rules:
 
 1. API responses pass through unchanged, so the backend's own headers (`no-store`, `nosniff`, `default-src 'none'`) reach the browser. The page headers (§8.1) apply to everything else.
 2. Request headers pass through. Cloudflare sets `CF-Connecting-IP` and cloudflared forwards it; the web container has no published port, so only cloudflared reaches it, and the backend trusts it because it sits on the `edge` network.
-3. The admin API, config persistence and automatic HTTPS are off; TLS ends at Cloudflare. `Server` is removed.
-4. cloudflared talks to Caddy over h2c (`http2Origin: true`).
+3. The admin API, config persistence and automatic HTTPS are off; TLS ends at Cloudflare. `Server` is removed from every response, errors included.
+4. cloudflared reaches Caddy over HTTP/1.1 with keep-alive connections on the private tunnel network.
 5. Access logs are off: the backend logs requests without personal data, and a second log would record full client IPs.
 
 ### 6.3 Compose stack
@@ -622,3 +622,16 @@ What improved:
 - No Access service token to store or rotate; the backend's own network trust (`APP_TRUSTED_PROXIES`) covers the client IP.
 - Static files are compressed once at build time; Cloudflare caches `/assets/*`, so the VPS serves them rarely.
 - The backend replicas are load balanced with retries on connection failure, so rolling restarts do not fail requests.
+
+## 18. Audit of the VPS setup (2026-11-26)
+
+Checked statically against the Caddy 2.11.9 and cloudflared sources and the backend's deployment (Caddy cannot run in this environment; CI validates the Caddyfile on the built image):
+
+| Finding | Fix |
+|---|---|
+| The tunnel credentials were documented as `0600`, unreadable by cloudflared's non-root user | `0444` in a `0700` directory, as the backend's `secrets.sh` does |
+| A missing `/assets/*` file answered `404` with `immutable` caching, which Cloudflare would keep for a year | The asset `Cache-Control` is deferred, so it is only sent with a file; error responses are `no-store` |
+| `max_size 1MB` is 1,000,000 bytes, below the backend's 1,048,576 | `1MiB` |
+| `Server: Caddy` stayed on error responses, because header deletions are deferred | Removed in every error handler |
+| `h2c` and `http2Origin` had no effect: cloudflared speaks HTTP/1.1 to a plain-HTTP origin | Removed |
+| The plan said no request is ever replayed; `GET`s are retried after transport errors | Plan corrected; other methods are retried only when the connection could not be opened |

@@ -25,7 +25,7 @@ On the VPS, with the backend stack already running:
 git clone <frontend repository> /opt/frontend && cd /opt/frontend/deploy
 cloudflared tunnel create frontend
 cp ~/.cloudflared/<tunnel-id>.json secrets/cloudflared_credentials.json
-chmod 700 secrets && chmod 600 secrets/cloudflared_credentials.json
+chmod 0700 secrets && chmod 0444 secrets/cloudflared_credentials.json
 cloudflared tunnel route dns frontend app.example.com
 cp .env.example .env
 ```

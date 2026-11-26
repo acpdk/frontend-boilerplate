@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- Caddy: missing assets are `404` with `no-store` instead of cacheable for a year; body limit `1MiB` like the backend; `Server` removed from error responses; no-op `h2c` removed.
+- Tunnel credentials documented as `0444` so cloudflared's non-root user can read them.
+
 ## 0.7.0
 
 The frontend now runs on the backend's VPS instead of Cloudflare Workers.

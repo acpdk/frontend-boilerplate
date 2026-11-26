@@ -2,9 +2,6 @@
 	admin off
 	persist_config off
 	auto_https off
-	servers {
-		protocols h1 h2c
-	}
 }
 
 (security) {
@@ -23,7 +20,7 @@
 
 	handle /api/v1/* {
 		request_body {
-			max_size 1MB
+			max_size 1MiB
 		}
 		reverse_proxy {
 			dynamic a {$UPSTREAM_HOST:app} {$UPSTREAM_PORT:8080} {
@@ -46,7 +43,7 @@
 
 	handle /assets/* {
 		import security
-		header Cache-Control "public, max-age=31536000, immutable"
+		header >Cache-Control "public, max-age=31536000, immutable"
 		root * {$SITE_ROOT:/srv}
 		file_server {
 			precompressed br gzip
@@ -64,13 +61,20 @@
 	}
 
 	handle_errors 413 {
+		header -Server
 		header Content-Type application/problem+json
 		respond `{"type":"/problems/payload-too-large","title":"Payload too large","status":413}` 413
 	}
 
 	handle_errors 502 503 504 {
+		header -Server
 		header Content-Type application/problem+json
 		header Cache-Control no-store
 		respond `{"type":"/problems/unavailable","title":"Service unavailable","status":502}` 502
+	}
+
+	handle_errors {
+		header -Server
+		header Cache-Control no-store
 	}
 }

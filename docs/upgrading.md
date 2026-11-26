@@ -15,7 +15,7 @@ git merge upstream/main
 | `src/app/` | Product | Only the first release ships an example |
 | `src/routes/**/(app)/` | Product | Same |
 | `e2e/plans.toml` | Product (example plans for tests) | Same |
-| `src/core/`, `src/features/`, `src/routes/**/(core)/`, `worker/` | Upstream | Yes |
+| `src/core/`, `src/features/`, `src/routes/**/(core)/`, `scripts/` | Upstream | Yes |
 | `deploy/Caddyfile`, `Dockerfile`, `.github/` | Upstream | Yes |
 | `deploy/cloudflared/config.yaml`, `deploy/compose.yaml` | Upstream, with product values | Yes; resolve hostnames by hand |
 | `openapi.json`, `openapi.lock` | Product (from its backend repository) | Yes; always take your backend's version |

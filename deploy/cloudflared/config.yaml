@@ -7,7 +7,6 @@ originRequest:
   connectTimeout: 5s
   keepAliveConnections: 256
   keepAliveTimeout: 90s
-  http2Origin: true
 
 ingress:
   - hostname: app.example.com
