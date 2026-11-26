@@ -74,6 +74,11 @@ const backend = process.env.E2E_BACKEND_URL ?? "http://localhost:8080";
 const randomIp = () => `198.51.100.${Math.floor(Math.random() * 254) + 1}`;
 
 export async function signUp(page: Page, email: string, name = "E2E User"): Promise<void> {
+  await createAccount(page, email, name);
+  await confirmEmail(page, email, name);
+}
+
+export async function createAccount(page: Page, email: string, name = "E2E User"): Promise<void> {
   const origin = new URL(
     page.url() === "about:blank" ? (process.env.E2E_BASE_URL ?? "http://localhost:5173") : page.url(),
   ).origin;
@@ -82,7 +87,6 @@ export async function signUp(page: Page, email: string, name = "E2E User"): Prom
     headers: { origin, "cf-connecting-ip": randomIp() },
   });
   expect(response.status()).toBe(202);
-  await confirmEmail(page, email, name);
 }
 
 export async function signUpWithForm(page: Page, email: string, name = "E2E User"): Promise<void> {

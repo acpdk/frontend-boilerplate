@@ -1,5 +1,6 @@
 import {
   addVirtualAuthenticator,
+  createAccount,
   expect,
   mailLink,
   PASSWORD,
@@ -105,4 +106,15 @@ test("magic link and password reset", async ({ page }) => {
   await page.getByLabel("Password").fill(`${PASSWORD} renewed`);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Welcome, E2E User" })).toBeVisible();
+});
+
+test("confirming an email in another browser asks to sign in instead", async ({ page, browser }) => {
+  const email = uniqueEmail();
+  await createAccount(page, email);
+  const otherBrowser = await (await browser.newContext({ locale: "en-US" })).newPage();
+  await otherBrowser.goto(await mailLink(email, "verify-email"));
+  await otherBrowser.getByRole("button", { name: "Confirm email" }).click();
+  await expect(otherBrowser.getByRole("status")).toContainText("opened in another browser");
+  await otherBrowser.getByRole("link", { name: "Sign in" }).click();
+  await expect(otherBrowser.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
