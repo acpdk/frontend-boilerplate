@@ -45,7 +45,8 @@ export const en = {
   auth_magic_link_other_browser: "Open the link in the same browser where you requested it.",
   auth_verify_title: "Confirm your email",
   auth_verify_submit: "Confirm email",
-  auth_verify_password_required: "Email confirmed. Choose a password to finish.",
+  auth_verify_sign_in:
+    "Email confirmed. Because the link was opened in another browser, the password chosen at sign-up was discarded. Sign in with an email link, or reset your password.",
   auth_save_password: "Save password",
   auth_forgot_title: "Reset your password",
   auth_forgot_sent: "If an account uses that address, we sent a link to reset the password.",
@@ -262,6 +263,7 @@ export const en = {
   privacy_erasure_confirm:
     "Your account will be deleted in 14 days. Organizations you own alone must be transferred or deleted first.",
   privacy_erasure_scheduled: (date: string) => `Your account will be deleted on ${date}.`,
+  privacy_erasure_in_progress: "Your account is being deleted. This can no longer be cancelled.",
   privacy_erasure_cancel: "Keep my account",
 };
 

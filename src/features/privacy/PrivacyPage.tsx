@@ -84,15 +84,16 @@ function ExportSection() {
 }
 
 function ErasureSection() {
-  const { data: dueAt } = useSuspenseQuery(erasureQuery);
+  const { data: request } = useSuspenseQuery(erasureQuery);
   const schedule = useScheduleErasure();
   const cancel = useCancelErasure();
 
   return (
     <Section title={m.privacy_erasure_title} description={m.privacy_erasure_description}>
-      {dueAt ? (
+      {request?.status === "in_progress" && <Notice>{m.privacy_erasure_in_progress}</Notice>}
+      {request?.status === "scheduled" && (
         <>
-          <Notice>{m.privacy_erasure_scheduled(formatDateTime(dueAt))}</Notice>
+          {request.dueAt && <Notice>{m.privacy_erasure_scheduled(formatDateTime(request.dueAt))}</Notice>}
           <ProblemAlert error={cancel.error} />
           <div>
             <Button isPending={cancel.isPending} onPress={() => cancel.mutate()}>
@@ -100,7 +101,8 @@ function ErasureSection() {
             </Button>
           </div>
         </>
-      ) : (
+      )}
+      {!request && (
         <div>
           <ConfirmButton
             label={m.privacy_erasure_schedule}

@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { api } from "#src/core/api/client.ts";
-import { passwordRequired, providers, type SessionStarted, sessionStarted } from "#src/core/api/pending.ts";
+import { emailConfirmed, oidcFinished, providers, type SessionStarted, sessionStarted } from "#src/core/api/pending.ts";
 import { signInWithPasskey } from "#src/core/passkeys/sign-in.ts";
 import { startOidc } from "#src/core/session/oidc.ts";
 
@@ -28,7 +28,7 @@ export const useSignUp = () =>
 export const useVerifyEmail = () =>
   useMutation({
     mutationFn: (token: string) =>
-      api.POST("/api/v1/auth/verify-email", { body: { token } }).then(({ data }) => passwordRequired(data)),
+      api.POST("/api/v1/auth/verify-email", { body: { token } }).then(({ data }) => emailConfirmed(data)),
   });
 
 export const useRequestMagicLink = () =>
@@ -63,7 +63,7 @@ export const useOidcFinish = () =>
     mutationFn: ({ provider, code, state }: { provider: string; code: string; state: string }) =>
       api
         .POST("/api/v1/auth/oidc/{provider}/finish", { params: { path: { provider } }, body: { code, state } })
-        .then(({ data }) => sessionStarted(data)),
+        .then(({ data }) => oidcFinished(data)),
   });
 
 export function useCompleteSignIn() {

@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { m } from "#src/core/i18n/messages.ts";
 import { takeOidcReturn } from "#src/core/session/oidc.ts";
@@ -11,15 +11,22 @@ import { useCompleteSignIn, useOidcFinish } from "./queries.ts";
 export function OidcCallbackPage({ provider }: { provider: string }) {
   const finish = useOidcFinish();
   const complete = useCompleteSignIn();
+  const router = useRouter();
   const started = useRef(false);
   const callback = oidcCallback();
 
   useEffect(() => {
     if (callback && !started.current) {
       started.current = true;
-      finish.mutate({ provider, ...callback }, { onSuccess: (result) => complete(result, takeOidcReturn()) });
+      finish.mutate(
+        { provider, ...callback },
+        {
+          onSuccess: (result) =>
+            result === "linked" ? router.history.push(takeOidcReturn()) : complete(result, takeOidcReturn()),
+        },
+      );
     }
-  }, [callback, provider, finish, complete]);
+  }, [callback, provider, finish, complete, router]);
 
   return (
     <AuthLayout

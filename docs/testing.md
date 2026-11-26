@@ -21,7 +21,7 @@ BILLING_PLANS_FILE=<frontend>/e2e/plans.toml
 PADDLE_WEBHOOK_SECRET=pdl_ntfset_e2e
 ```
 
-plus the usual database and key variables from the backend README, with the JSON log written to a file. The Turnstile secret is Cloudflare's always-passing test key.
+plus the usual database and key variables from the backend README, with the JSON log written to a file. The Turnstile secret is Cloudflare's always-passing test key. Run the backend on the same machine as the tests: it trusts `CF-Connecting-IP` only from `APP_TRUSTED_PROXIES`, loopback by default.
 
 ## Running
 
@@ -42,7 +42,7 @@ Run against the production build: every test fails on any CSP or Trusted Types v
 
 ## What the helpers do
 
-- `signUp` creates the account through the backend API with a distinct `CF-Connecting-IP`, then confirms the email in the browser. Only `signUpWithForm` and the Turnstile test go through the per-IP limit (10 sign-ups, resets or magic links per hour, in memory), so restart the backend between full runs.
+- `signUp` creates the account through the backend API with a distinct `CF-Connecting-IP`, then confirms the email in the browser. Only `signUpWithForm` and the Turnstile test go through the per-IP limit (10 sign-ups, resets or magic links per hour, in memory), so start each full run on a fresh database, since the backend stores its rate limits in PostgreSQL.
 - `totp` computes codes from a secret; `addVirtualAuthenticator` gives Chromium a passkey device.
 - Paddle.js is replaced by `e2e/paddle-stub.js` in the checkout test; the test signs the webhook itself and delivers it through the app host, as Paddle does.
 

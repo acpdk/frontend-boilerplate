@@ -77,13 +77,15 @@ The frontend conforms to the backend; it never requires a change to it and never
 | 45 operations declare no success body (login, verify-email, OIDC, passkey ceremonies, and others); `Overview.checkout` is `{}` | `src/core/api/pending.ts` parses those bodies at the boundary and fails closed on unexpected shapes |
 | Five `operationId`s are shared by 17 operations | `pnpm api` assigns `<method> <path>` ids to a copy of the contract before generating types, so no operation's types overwrite another's |
 | Passkey registration does not require a discoverable credential, but sign-in uses the discoverable flow | The registration request asks the authenticator for a discoverable credential (`residentKey: "required"`), which the backend accepts and its sign-in needs |
-| OIDC `finish` always answers `mfa_required: false` | The session guard catches the later `mfa-required` problem and opens the second-factor page |
+| OIDC `finish` answers `{ "linked": true }` when it links a provider (the current session stays) and `{ "mfa_required": … }` when it signs in | The callback page returns to the settings page after a link and continues the sign-in otherwise; the session guard still catches `mfa-required` |
+| Confirming an email from another browser discards the sign-up password and answers `{ "login_required": true }` without a session | The confirmation page explains it and links to sign-in, where an email link or a password reset gets the user in |
+| A running erasure answers `status: "in_progress"` and cannot be cancelled | The privacy page shows it as running and hides the cancel button |
 | `GET /me` has no `has_password` | The password form asks for the current password as optional |
 | No permission catalog endpoint | The role editor reads the full list from the built-in `owner` role |
 | `GET /orgs/{id}/billing` needs `billing.read` | `RequireFeature` renders nothing for members who cannot read entitlements |
 | `GET /me` returns user fields only; no SSE | The shell loads `/me` and `/orgs` in parallel; the billing page polls after checkout |
 | Logs page with `before = last.at` | The client follows the backend cursor; entries sharing a timestamp at a page boundary can be skipped |
-| Sign-up, reset and magic links share a 10 per hour per IP limit in memory | End-to-end sign-ups go through the API with distinct `CF-Connecting-IP` values; the suite runs against a freshly started backend |
+| Sign-up, reset and magic links share a per-IP limit; login, second-factor and mail limits are stored in PostgreSQL | End-to-end sign-ups go through the API with distinct `CF-Connecting-IP` values (trusted from loopback, the backend's `APP_TRUSTED_PROXIES` default); each full run starts on a fresh database |
 | Webhooks and API keys reach the backend through the app host (`/api/v1/webhooks/*`, `Authorization: Bearer sk_...`) | The proxy forwards them with their signature headers |
 
 ---

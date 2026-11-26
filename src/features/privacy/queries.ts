@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
 import { product } from "#src/app/product.ts";
 import { api, body } from "#src/core/api/client.ts";
-import { erasureDueAt } from "#src/core/api/pending.ts";
+import { erasure } from "#src/core/api/pending.ts";
 import { isProblem } from "#src/core/api/problem.ts";
 import { queryClient } from "#src/core/api/query-client.ts";
 
@@ -29,7 +29,7 @@ export const erasureQuery = queryOptions({
   queryKey: ["privacy", "erasure"],
   queryFn: async () => {
     try {
-      return erasureDueAt((await api.GET("/api/v1/privacy/erasure")).data);
+      return erasure((await api.GET("/api/v1/privacy/erasure")).data);
     } catch (error) {
       if (isProblem(error, "not-found")) {
         return null;

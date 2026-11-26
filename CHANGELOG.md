@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.3
+
+Follows backend `9d6e05a` (same OpenAPI contract, new behavior in untyped responses):
+
+- Email confirmation from another browser answers `login_required`; the page now explains it and links to sign-in instead of asking for a password. The same-browser confirmation no longer fails on the removed `password_required` field.
+- OIDC linking answers `linked: true` and keeps the session; the callback returns to settings instead of failing.
+- A running account erasure shows as in progress, without the cancel button.
+- Docs: rate limits live in PostgreSQL (end-to-end runs need a fresh database), Turnstile is required in production, `CF-Connecting-IP` is trusted only from the backend's trusted proxies.
+
 ## 0.6.2
 
 - The proxy conforms to the backend: it forwards Paddle and Resend webhooks with their signatures and API keys in `Authorization`, as the backend expects on the app host, and returns backend responses unchanged, security headers included. It forwards only the request headers the backend reads.

@@ -47,7 +47,8 @@ export const es: CoreMessages = {
   auth_magic_link_other_browser: "Abre el enlace en el mismo navegador donde lo solicitaste.",
   auth_verify_title: "Confirma tu correo",
   auth_verify_submit: "Confirmar correo",
-  auth_verify_password_required: "Correo confirmado. Elige una contraseña para terminar.",
+  auth_verify_sign_in:
+    "Correo confirmado. Como el enlace se abrió en otro navegador, se ha descartado la contraseña elegida al registrarte. Inicia sesión con un enlace por correo o restablece tu contraseña.",
   auth_save_password: "Guardar contraseña",
   auth_forgot_title: "Restablece tu contraseña",
   auth_forgot_sent: "Si alguna cuenta usa esa dirección, te hemos enviado un enlace para restablecer la contraseña.",
@@ -266,5 +267,6 @@ export const es: CoreMessages = {
   privacy_erasure_confirm:
     "Tu cuenta se eliminará en 14 días. Las organizaciones de las que eres el único propietario deben transferirse o eliminarse antes.",
   privacy_erasure_scheduled: (date: string) => `Tu cuenta se eliminará el ${date}.`,
+  privacy_erasure_in_progress: "Tu cuenta se está eliminando. Ya no se puede cancelar.",
   privacy_erasure_cancel: "Conservar mi cuenta",
 };

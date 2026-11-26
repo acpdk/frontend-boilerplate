@@ -34,7 +34,7 @@ Do this once per environment.
 | Service | What to configure |
 |---|---|
 | Paddle | Client-side token and environment (`PADDLE_CLIENT_TOKEN`, `PADDLE_ENVIRONMENT`); approve the app domain under Checkout settings |
-| Turnstile | A widget for the app and staging hosts; the site key goes in `TURNSTILE_SITE_KEY`, the secret in the backend |
+| Turnstile | Required: the backend refuses to start in production without its secret. A widget for the app and staging hosts; the site key goes in `TURNSTILE_SITE_KEY`, the secret in the backend |
 | Google (OIDC) | Redirect URI `https://app.example.com/auth/callback/google` |
 
 ## GitHub

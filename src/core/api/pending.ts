@@ -36,7 +36,16 @@ export interface SessionStarted {
 
 export const sessionStarted = (value: unknown): SessionStarted => ({ mfaRequired: flag(value, "mfa_required") });
 
-export const passwordRequired = (value: unknown): boolean => flag(value, "password_required");
+export function emailConfirmed(value: unknown): "signed-in" | "sign-in-required" {
+  if (field(value, "login_required") === true) {
+    return "sign-in-required";
+  }
+  sessionStarted(value);
+  return "signed-in";
+}
+
+export const oidcFinished = (value: unknown): "linked" | SessionStarted =>
+  field(value, "linked") === true ? "linked" : sessionStarted(value);
 
 export interface TotpSetup {
   uri: string;
@@ -127,4 +136,15 @@ export const checkout = (value: unknown): Checkout => {
   return { customData: { ...customData }, customerId: typeof customerId === "string" ? customerId : undefined };
 };
 
-export const erasureDueAt = (value: unknown): string => text(value, "due_at");
+export interface Erasure {
+  status: "scheduled" | "in_progress";
+  dueAt: string | undefined;
+}
+
+export function erasure(value: unknown): Erasure {
+  const dueAt = field(value, "due_at");
+  return {
+    status: text(value, "status") === "in_progress" ? "in_progress" : "scheduled",
+    dueAt: typeof dueAt === "string" ? dueAt : undefined,
+  };
+}
