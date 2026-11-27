@@ -3,7 +3,12 @@ const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render
 interface Turnstile {
   render(
     container: HTMLElement,
-    options: { sitekey: string; theme: "auto"; callback: (token: string) => void; "error-callback": () => void },
+    options: {
+      sitekey: string;
+      theme: "auto" | "light" | "dark";
+      callback: (token: string) => void;
+      "error-callback": () => void;
+    },
   ): string;
   remove(widgetId: string): void;
 }

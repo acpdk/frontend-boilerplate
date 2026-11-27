@@ -1,13 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { m } from "../i18n/messages.ts";
+import { Gate } from "./Gate.tsx";
 
 export function NotFoundPage() {
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 p-8">
-      <h1 className="text-2xl font-semibold">{m.common_not_found_title}</h1>
-      <Link to="/" className="underline">
+    <Gate title={m.common_not_found_title}>
+      <Link to="/" className="btn btn-primary btn-lg btn-block">
         {m.common_back_home}
       </Link>
-    </main>
+    </Gate>
   );
 }

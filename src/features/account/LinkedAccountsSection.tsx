@@ -1,9 +1,9 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { m } from "#src/core/i18n/messages.ts";
-import { linkedProvidersQuery } from "#src/core/session/oidc.ts";
+import { linkedProvidersQuery, providerName } from "#src/core/session/oidc.ts";
 import { Button } from "#src/core/ui/Button.tsx";
+import { Group, Row } from "#src/core/ui/Group.tsx";
 import { ProblemAlert } from "#src/core/ui/ProblemAlert.tsx";
-import { Section } from "#src/core/ui/Section.tsx";
 import { providersQuery } from "../auth/queries.ts";
 import { useLinkProvider, useUnlinkProvider } from "./queries.ts";
 
@@ -18,24 +18,23 @@ export function LinkedAccountsSection() {
   }
 
   return (
-    <Section title={m.security_linked_title} description={m.security_linked_description}>
-      <ul className="flex flex-col divide-y divide-line">
+    <Group title={m.security_linked_title} description={m.security_linked_description}>
+      <ul className="list" aria-label={m.security_linked_title}>
         {providers.map((provider) => (
-          <li key={provider} className="flex items-center justify-between gap-4 py-2">
-            <span className="font-medium capitalize">{provider}</span>
+          <Row key={provider} title={providerName(provider)}>
             {linked.includes(provider) ? (
-              <Button variant="secondary" onPress={() => unlink.mutate(provider)}>
+              <Button variant="danger" size="sm" onClick={() => unlink.mutate(provider)}>
                 {m.security_unlink}
               </Button>
             ) : (
-              <Button variant="secondary" onPress={() => link.mutate(provider)}>
+              <Button size="sm" onClick={() => link.mutate(provider)}>
                 {m.security_link}
               </Button>
             )}
-          </li>
+          </Row>
         ))}
       </ul>
       <ProblemAlert error={link.error ?? unlink.error} />
-    </Section>
+    </Group>
   );
 }

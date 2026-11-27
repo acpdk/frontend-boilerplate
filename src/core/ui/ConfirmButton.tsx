@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { m } from "../i18n/messages.ts";
 import { Button } from "./Button.tsx";
 import { Dialog } from "./Dialog.tsx";
@@ -7,12 +7,13 @@ import { ProblemAlert } from "./ProblemAlert.tsx";
 interface ConfirmButtonProps {
   label: string;
   title: string;
-  children: ReactNode;
+  children: string;
   confirmLabel: string;
   onConfirm: () => Promise<unknown>;
+  row?: boolean;
 }
 
-export function ConfirmButton({ label, title, children, confirmLabel, onConfirm }: ConfirmButtonProps) {
+export function ConfirmButton({ label, title, children, confirmLabel, onConfirm, row }: ConfirmButtonProps) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -32,21 +33,30 @@ export function ConfirmButton({ label, title, children, confirmLabel, onConfirm 
 
   return (
     <>
-      <Button variant="secondary" onPress={() => setOpen(true)}>
+      <button
+        type="button"
+        className={row ? "setting action danger" : "btn btn-danger btn-sm"}
+        onClick={() => setOpen(true)}
+      >
         {label}
-      </Button>
-      <Dialog title={title} isOpen={open} onOpenChange={setOpen}>
-        <div className="text-sm">{children}</div>
-        <ProblemAlert error={error} />
-        <div className="flex gap-2">
-          <Button variant="danger" isPending={pending} onPress={confirm}>
-            {confirmLabel}
-          </Button>
-          <Button variant="secondary" onPress={() => setOpen(false)}>
-            {m.common_cancel}
-          </Button>
-        </div>
-      </Dialog>
+      </button>
+      {open && (
+        <Dialog
+          title={title}
+          description={children}
+          onClose={() => setOpen(false)}
+          actions={
+            <>
+              <Button onClick={() => setOpen(false)}>{m.common_cancel}</Button>
+              <Button variant="danger-fill" pending={pending} onClick={confirm}>
+                {confirmLabel}
+              </Button>
+            </>
+          }
+        >
+          <ProblemAlert error={error} />
+        </Dialog>
+      )}
     </>
   );
 }

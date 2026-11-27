@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { isProblem } from "#src/core/api/problem.ts";
 import { m } from "#src/core/i18n/messages.ts";
+import { Icon } from "#src/core/ui/Icon.tsx";
 import { BILLING_READ, useOrg } from "../orgs/permissions.ts";
 import { billingQuery } from "./queries.ts";
 
@@ -23,13 +24,16 @@ export function RequireFeature({ feature, children }: { feature: string; childre
     return children;
   }
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-dashed border-line p-4 text-sm">
-      <p>{m.billing_upgrade_needed}</p>
-      {can(BILLING_READ) && (
-        <Link to="/o/$orgId/settings/billing" params={{ orgId: org.id }} className="underline">
-          {m.billing_see_plans}
-        </Link>
-      )}
+    <div className="banner">
+      <Icon name="lock" />
+      <div className="stack">
+        <span>{m.billing_upgrade_needed}</span>
+        {can(BILLING_READ) && (
+          <Link to="/o/$orgId/settings/billing" params={{ orgId: org.id }}>
+            {m.billing_see_plans}
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

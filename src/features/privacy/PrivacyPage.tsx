@@ -1,11 +1,13 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { formatDateTime } from "#src/core/i18n/format.ts";
 import { type MessageKey, m } from "#src/core/i18n/messages.ts";
+import { Notice } from "#src/core/ui/Banner.tsx";
 import { Button } from "#src/core/ui/Button.tsx";
 import { ConfirmButton } from "#src/core/ui/ConfirmButton.tsx";
-import { Notice } from "#src/core/ui/Notice.tsx";
+import { Group } from "#src/core/ui/Group.tsx";
+import { Page } from "#src/core/ui/Page.tsx";
 import { ProblemAlert } from "#src/core/ui/ProblemAlert.tsx";
-import { Section } from "#src/core/ui/Section.tsx";
+import { SwitchRow } from "#src/core/ui/Switch.tsx";
 import { ExportList } from "./ExportList.tsx";
 import {
   consentsQuery,
@@ -25,11 +27,11 @@ const purposes: Partial<Record<string, MessageKey>> = {
 
 export function PrivacyPage() {
   return (
-    <div className="flex flex-col gap-6">
+    <Page title={m.settings_privacy} parent="/settings">
       <ConsentsSection />
       <ExportSection />
       <ErasureSection />
-    </div>
+    </Page>
   );
 }
 
@@ -39,30 +41,24 @@ function ConsentsSection() {
   const gpc = navigator.globalPrivacyControl === true;
 
   return (
-    <Section title={m.privacy_consents_title} description={m.privacy_consents_description}>
+    <Group title={m.privacy_consents_title} description={m.privacy_consents_description}>
       {gpc && <Notice>{m.privacy_gpc_on}</Notice>}
-      <ul className="flex flex-col divide-y divide-line">
+      <div className="group-body">
         {consents.map((consent) => {
           const label = purposes[consent.purpose];
           return (
-            <li key={consent.purpose} className="flex items-center justify-between gap-4 py-2">
-              <label className="flex items-center gap-3 text-sm">
-                <input
-                  key={`${consent.granted}-${consent.updated_at}`}
-                  type="checkbox"
-                  defaultChecked={consent.granted}
-                  onChange={(event) => update.mutate({ purpose: consent.purpose, granted: event.target.checked })}
-                  className="size-4 accent-accent"
-                />
-                {label ? m[label] : consent.purpose}
-              </label>
-              {consent.source === "gpc" && <span className="text-xs text-muted">{m.privacy_withdrawn_by_gpc}</span>}
-            </li>
+            <SwitchRow
+              key={`${consent.purpose}-${consent.granted}-${consent.updated_at}`}
+              label={label ? m[label] : consent.purpose}
+              hint={consent.source === "gpc" && m.privacy_withdrawn_by_gpc}
+              defaultChecked={consent.granted}
+              onChange={(event) => update.mutate({ purpose: consent.purpose, granted: event.target.checked })}
+            />
           );
         })}
-      </ul>
+      </div>
       <ProblemAlert error={update.error} />
-    </Section>
+    </Group>
   );
 }
 
@@ -71,15 +67,15 @@ function ExportSection() {
   const request = useRequestExport();
 
   return (
-    <Section title={m.privacy_export_title} description={m.privacy_export_description}>
+    <Group title={m.privacy_export_title} description={m.privacy_export_description}>
       <ExportList exports={exports} />
       <ProblemAlert error={request.error} />
       <div>
-        <Button isPending={request.isPending} onPress={() => request.mutate()}>
+        <Button pending={request.isPending} onClick={() => request.mutate()}>
           {m.privacy_export_request}
         </Button>
       </div>
-    </Section>
+    </Group>
   );
 }
 
@@ -89,14 +85,14 @@ function ErasureSection() {
   const cancel = useCancelErasure();
 
   return (
-    <Section title={m.privacy_erasure_title} description={m.privacy_erasure_description}>
+    <Group title={m.privacy_erasure_title} description={m.privacy_erasure_description}>
       {request?.status === "in_progress" && <Notice>{m.privacy_erasure_in_progress}</Notice>}
       {request?.status === "scheduled" && (
         <>
-          {request.dueAt && <Notice>{m.privacy_erasure_scheduled(formatDateTime(request.dueAt))}</Notice>}
+          {request.dueAt && <Notice tone="warn">{m.privacy_erasure_scheduled(formatDateTime(request.dueAt))}</Notice>}
           <ProblemAlert error={cancel.error} />
           <div>
-            <Button isPending={cancel.isPending} onPress={() => cancel.mutate()}>
+            <Button variant="primary" pending={cancel.isPending} onClick={() => cancel.mutate()}>
               {m.privacy_erasure_cancel}
             </Button>
           </div>
@@ -106,7 +102,7 @@ function ErasureSection() {
         <div>
           <ConfirmButton
             label={m.privacy_erasure_schedule}
-            title={m.privacy_erasure_schedule}
+            title={m.privacy_erasure_title_confirm}
             confirmLabel={m.privacy_erasure_schedule}
             onConfirm={() => schedule.mutateAsync()}
           >
@@ -114,6 +110,6 @@ function ErasureSection() {
           </ConfirmButton>
         </div>
       )}
-    </Section>
+    </Group>
   );
 }

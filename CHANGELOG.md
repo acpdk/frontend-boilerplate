@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+The interface is the DK design system (`acpdk/diseno-base`). See `docs/design.md`.
+
+- `pnpm design` copies DK tokens, kit CSS, fonts and icons into `src/core/ui/dk/`; the design commit is in `design.lock`.
+- Removed Tailwind CSS and React Aria Components. `src/core/ui` renders the kit's classes on native elements.
+- Breaking for product code: `Section` → `Group`, `TextField` moved to `Field.tsx` (with `TextArea`, `SelectField`, `CheckList`), `Notice`/`Alert` moved to `Banner.tsx`, `Button` takes `onClick`, `pending`, `variant` (`primary`, `secondary`, `ghost`, `danger`, `danger-fill`), `size` and `block`; `Dialog` takes `onClose` and `actions`. `Product` gains `seal` and an optional `icon` per navigation item.
+- Window: bar, navigation with the organization switcher, drawer on narrow screens, command palette (Ctrl K), settings shortcut (Ctrl ,).
+- Settings is one page; account, security, privacy and organization sections are pages with Back. Role editing (`/o/$orgId/settings/roles/$roleId`) and two-step setup (`/settings/two-factor`) are pages. Theme (light, system, dark) and language apply at once from Settings.
+- Destructive actions confirm with a question and its consequence; removing a passkey now asks first.
+
 ## 0.7.1
 
 - Caddy: missing assets are `404` with `no-store` instead of cacheable for a year; body limit `1MiB` like the backend; `Server` removed from error responses; no-op `h2c` removed.

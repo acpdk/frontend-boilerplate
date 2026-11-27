@@ -1,5 +1,6 @@
 import { m } from "#src/core/i18n/messages.ts";
 import { Button } from "#src/core/ui/Button.tsx";
+import { copyText } from "#src/core/ui/copy.ts";
 
 export function RecoveryCodes({ codes }: { codes: string[] }) {
   const text = codes.join("\n");
@@ -13,20 +14,16 @@ export function RecoveryCodes({ codes }: { codes: string[] }) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted">{m.security_recovery_codes_description}</p>
-      <ul aria-label={m.security_recovery_codes} className="grid grid-cols-2 gap-2 font-mono text-sm">
+    <div className="stack">
+      <p className="page-lead">{m.security_recovery_codes_description}</p>
+      <ul aria-label={m.security_recovery_codes} className="code-text">
         {codes.map((code) => (
           <li key={code}>{code}</li>
         ))}
       </ul>
-      <div className="flex gap-2">
-        <Button variant="secondary" onPress={() => navigator.clipboard.writeText(text)}>
-          {m.common_copy}
-        </Button>
-        <Button variant="secondary" onPress={download}>
-          {m.common_download}
-        </Button>
+      <div className="row">
+        <Button onClick={() => copyText(text)}>{m.common_copy}</Button>
+        <Button onClick={download}>{m.common_download}</Button>
       </div>
     </div>
   );

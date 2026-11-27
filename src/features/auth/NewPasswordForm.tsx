@@ -1,25 +1,24 @@
 import type { FormEvent } from "react";
-import { Form } from "react-aria-components";
 import { m } from "#src/core/i18n/messages.ts";
 import { Button } from "#src/core/ui/Button.tsx";
+import { TextField } from "#src/core/ui/Field.tsx";
 import { field } from "#src/core/ui/form.ts";
 import { ProblemAlert } from "#src/core/ui/ProblemAlert.tsx";
-import { TextField } from "#src/core/ui/TextField.tsx";
 
 interface NewPasswordFormProps {
   onSubmit: (password: string) => void;
   error: Error | null;
-  isPending: boolean;
+  pending: boolean;
 }
 
-export function NewPasswordForm({ onSubmit, error, isPending }: NewPasswordFormProps) {
+export function NewPasswordForm({ onSubmit, error, pending }: NewPasswordFormProps) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onSubmit(field(new FormData(event.currentTarget), "password"));
   }
 
   return (
-    <Form onSubmit={submit} className="flex flex-col gap-4">
+    <form className="stack" onSubmit={submit}>
       <TextField
         label={m.auth_new_password}
         name="password"
@@ -27,12 +26,12 @@ export function NewPasswordForm({ onSubmit, error, isPending }: NewPasswordFormP
         autoComplete="new-password"
         description={m.auth_password_rules}
         minLength={8}
-        isRequired
+        required
       />
       <ProblemAlert error={error} />
-      <Button type="submit" isPending={isPending}>
+      <Button variant="primary" size="lg" block type="submit" pending={pending}>
         {m.auth_save_password}
       </Button>
-    </Form>
+    </form>
   );
 }

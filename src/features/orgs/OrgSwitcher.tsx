@@ -1,86 +1,55 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "@tanstack/react-router";
+import { lazy, Suspense, useState } from "react";
 import { m } from "#src/core/i18n/messages.ts";
-import { Button } from "#src/core/ui/Button.tsx";
+import { ChooseDialog } from "#src/core/ui/Choose.tsx";
+import { Icon } from "#src/core/ui/Icon.tsx";
 import { orgsQuery } from "./queries.ts";
 
 const CreateOrgDialog = lazy(() =>
   import("./CreateOrgDialog.tsx").then(({ CreateOrgDialog }) => ({ default: CreateOrgDialog })),
 );
 
-const itemStyle =
-  "block w-full rounded px-3 py-2 text-left text-sm hover:bg-line/50 focus-visible:outline-2 focus-visible:outline-accent";
-
 export function OrgSwitcher({ currentId }: { currentId: string | undefined }) {
+  const router = useRouter();
   const { data: orgs } = useSuspenseQuery(orgsQuery);
-  const [open, setOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const container = useRef<HTMLDivElement>(null);
-  const listId = useId();
+  const [open, setOpen] = useState<"choose" | "create">();
   const current = orgs.find((org) => org.id === currentId);
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const closeOnOutside = (event: PointerEvent) => {
-      if (!(event.target instanceof Node && container.current?.contains(event.target))) {
-        setOpen(false);
-      }
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", closeOnOutside);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutside);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [open]);
-
   return (
-    <div ref={container} className="relative">
-      <Button variant="secondary" aria-expanded={open} aria-controls={listId} onPress={() => setOpen(!open)}>
-        {current ? m.org_current(current.name) : m.org_switch}
-      </Button>
-      {open && (
-        <ul id={listId} className="absolute z-40 mt-1 min-w-56 rounded-md border border-line bg-surface p-1 shadow-lg">
-          {orgs.map((org) => (
-            <li key={org.id}>
-              <Link
-                to="/o/$orgId"
-                params={{ orgId: org.id }}
-                aria-current={org.id === currentId ? "page" : undefined}
-                onClick={() => setOpen(false)}
-                className={itemStyle}
-              >
-                {org.name}
-              </Link>
-            </li>
-          ))}
-          <li className="mt-1 border-t border-line pt-1">
-            <button
-              type="button"
-              className={itemStyle}
-              onClick={() => {
-                setOpen(false);
-                setCreating(true);
-              }}
-            >
-              {m.org_create_title}
-            </button>
-          </li>
-        </ul>
+    <>
+      <button
+        type="button"
+        className="nav-item"
+        aria-haspopup="dialog"
+        aria-label={current ? m.org_current(current.name) : m.org_switch}
+        onClick={() => setOpen("choose")}
+      >
+        <b className="avatar avatar-sm" aria-hidden="true">
+          {(current?.name ?? "?").slice(0, 1)}
+        </b>
+        <span>{current?.name ?? m.org_switch}</span>
+        <Icon name="down" />
+      </button>
+      {open === "choose" && (
+        <ChooseDialog
+          title={m.org_switch}
+          options={orgs.map((org) => ({ value: org.id, label: org.name }))}
+          value={currentId}
+          onChoose={(orgId) => router.navigate({ to: "/o/$orgId", params: { orgId } })}
+          onClose={() => setOpen(undefined)}
+        >
+          <button type="button" className="option" onClick={() => setOpen("create")}>
+            <Icon name="plus" />
+            <span className="grow">{m.org_create_title}</span>
+          </button>
+        </ChooseDialog>
       )}
-      {creating && (
+      {open === "create" && (
         <Suspense fallback={null}>
-          <CreateOrgDialog isOpen onOpenChange={setCreating} />
+          <CreateOrgDialog onClose={() => setOpen(undefined)} />
         </Suspense>
       )}
-    </div>
+    </>
   );
 }

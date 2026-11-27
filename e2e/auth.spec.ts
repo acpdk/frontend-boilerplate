@@ -4,6 +4,7 @@ import {
   expect,
   mailLink,
   PASSWORD,
+  signOut,
   signUp,
   signUpWithForm,
   test,
@@ -33,19 +34,17 @@ test("account lifecycle: sign-up, passkey, two-step verification, sign-in method
   await page.getByRole("button", { name: "Add a passkey" }).click();
   await expect(page.getByText("Laptop", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Turn on" }).click();
-  const dialog = page.getByRole("dialog");
-  const secret = (await dialog.locator("code").textContent()) ?? "";
-  await dialog.getByLabel("Authentication code").fill(totp(secret));
-  await dialog.getByRole("button", { name: "Confirm" }).click();
-  const recoveryCodes = dialog.getByRole("list", { name: "Recovery codes" }).getByRole("listitem");
+  await page.getByRole("link", { name: "Turn on" }).click();
+  const secret = (await page.locator("code").textContent()) ?? "";
+  await page.getByLabel("Authentication code").fill(totp(secret));
+  await page.getByRole("button", { name: "Confirm" }).click();
+  const recoveryCodes = page.getByRole("list", { name: "Recovery codes" }).getByRole("listitem");
   await expect(recoveryCodes).toHaveCount(10);
   const codes = await recoveryCodes.allTextContents();
-  await dialog.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText("On.", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).first().click();
-  await expect(page).toHaveURL(/\/sign-in/);
+  await signOut(page);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -55,7 +54,7 @@ test("account lifecycle: sign-up, passkey, two-step verification, sign-in method
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.getByRole("heading", { name: "Welcome, E2E User" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page.getByRole("heading", { name: "Welcome, E2E User" })).toBeVisible();
 
@@ -79,7 +78,7 @@ test("account lifecycle: sign-up, passkey, two-step verification, sign-in method
 test("magic link and password reset", async ({ page }) => {
   const email = uniqueEmail();
   await signUp(page, email);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
 
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.getByLabel("Email").fill(email);
@@ -89,7 +88,7 @@ test("magic link and password reset", async ({ page }) => {
   await expect(page).toHaveURL(/\/magic-link$/);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Welcome, E2E User" })).toBeVisible();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
 
   await page.getByRole("link", { name: "Forgot your password?" }).click();
   await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();

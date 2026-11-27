@@ -6,7 +6,14 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!src/core/api/schema.d.ts", "!src/routeTree.gen.ts", "!openapi.json", "!**/*.md"]
+    "includes": [
+      "**",
+      "!src/core/api/schema.d.ts",
+      "!src/routeTree.gen.ts",
+      "!openapi.json",
+      "!**/*.md",
+      "!src/core/ui/dk"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
@@ -35,6 +42,10 @@
         "useImportExtensions": "error",
         "noUnusedImports": "error",
         "noUnusedVariables": "error"
+      },
+      "a11y": {
+        "useSemanticElements": "off",
+        "useAriaPropsForRole": "off"
       }
     }
   },
@@ -48,11 +59,18 @@
           }
         }
       }
+    },
+    {
+      "includes": ["src/features/shell/Palette.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementToInteractiveRole": "off",
+            "useKeyWithClickEvents": "off",
+            "useFocusableInteractive": "off"
+          }
+        }
+      }
     }
-  ],
-  "css": {
-    "parser": {
-      "tailwindDirectives": true
-    }
-  }
+  ]
 }

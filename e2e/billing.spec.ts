@@ -58,6 +58,6 @@ test("checkout unlocks a gated feature without reloading", async ({ page, reques
   await expect(page.getByRole("list", { name: "Subscriptions" })).toContainText("Active");
   await expect(page.getByRole("button", { name: "Manage subscription" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Home" }).click();
+  await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("region", { name: "Priority support" })).toContainText("Priority support is active.");
 });

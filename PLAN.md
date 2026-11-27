@@ -103,8 +103,7 @@ Exact versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. A rel
 | Routing | TanStack Router, file based, typed params and search |
 | Server state | TanStack Query |
 | API client | `openapi-typescript` (types) + `openapi-fetch` (runtime) |
-| Styling | Tailwind CSS v4, design tokens as CSS variables |
-| Accessible primitives | React Aria Components |
+| Styling and components | The DK design system: `tokens.css` and `kit.css` from `diseno-base`, rendered by the components in `src/core/ui` on native elements (`<dialog>`, `<form>`, constraint validation) |
 | i18n | Typed message modules per locale (`satisfies` the English shape), no library. A missing key is a type error, there is no build-time network access, and other locales load lazily |
 | Passkeys | Native `PublicKeyCredential.parseCreationOptionsFromJSON` / `parseRequestOptionsFromJSON` and `toJSON()` |
 | Billing | `@paddle/paddle-js` |
@@ -116,7 +115,7 @@ Exact versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. A rel
 | Tool runtime | Node.js active LTS pinned in `.nvmrc` and `engines` |
 | Dependency updates | Renovate, 14-day minimum release age, weekly grouped PRs, no automerge for runtime packages |
 
-Runtime dependencies are exactly: `react`, `react-dom`, `@tanstack/react-router`, `@tanstack/react-query`, `openapi-fetch`, `react-aria-components`, `uqr` (TOTP QR code, zero dependencies, loaded only on the security page), `@paddle/paddle-js` (phase 4). Everything else is a dev dependency. A new runtime dependency needs a justification in its PR.
+Runtime dependencies are exactly: `react`, `react-dom`, `@tanstack/react-router`, `@tanstack/react-query`, `openapi-fetch`, `uqr` (TOTP QR code, zero dependencies, loaded only on the security page), `@paddle/paddle-js` (phase 4). Everything else is a dev dependency. A new runtime dependency needs a justification in its PR.
 
 No form library, no validation library, no date library, no state library, no WebAuthn library: native forms, `FormData`, HTML constraint validation, `Intl` and the WebAuthn JSON APIs cover those needs.
 
@@ -129,7 +128,7 @@ No form library, no validation library, no date library, no state library, no We
 
 ### 4.2 Browser support
 
-Browsers released in the last 2 years (Chrome, Edge, Firefox, Safari, including iOS). This guarantees the WebAuthn JSON APIs, `Sec-Fetch-*` headers, CSS cascade layers used by Tailwind v4 and `BroadcastChannel`. Older browsers get a static "browser not supported" page instead of a broken app.
+Browsers released in the last 2 years (Chrome, Edge, Firefox, Safari, including iOS). This guarantees the WebAuthn JSON APIs, `Sec-Fetch-*` headers, `<dialog>` with `showModal`, `@starting-style`, `:has()` used by the DK kit and `BroadcastChannel`. Older browsers get a static "browser not supported" page instead of a broken app.
 
 ---
 
@@ -386,7 +385,7 @@ Why each third-party entry exists:
 | `script-src https://cdn.paddle.com` | Paddle.js loader |
 | `style-src https://cdn.paddle.com https://sandbox-cdn.paddle.com` | Paddle.js stylesheet |
 | `frame-src https://*.paddle.com`, `connect-src https://*.paddle.com` | Paddle checkout overlay and price previews |
-| `style-src 'unsafe-inline'` | Paddle.js and React Aria inject `<style>` elements |
+| `style-src 'unsafe-inline'` | Paddle.js injects `<style>` elements |
 | `Permissions-Policy: payment=(self "https://buy.paddle.com" "https://sandbox-buy.paddle.com")` | Apple Pay and Google Pay inside the Paddle checkout frame (`allow="payment"`) |
 | `Cross-Origin-Opener-Policy: same-origin-allow-popups` | Payment popups opened from the checkout (PayPal) keep their opener |
 
@@ -635,3 +634,21 @@ Checked statically against the Caddy 2.11.9 and cloudflared sources and the back
 | `Server: Caddy` stayed on error responses, because header deletions are deferred | Removed in every error handler |
 | `h2c` and `http2Origin` had no effect: cloudflared speaks HTTP/1.1 to a plain-HTTP origin | Removed |
 | The plan said no request is ever replayed; `GET`s are retried after transport errors | Plan corrected; other methods are retried only when the connection could not be opened |
+
+## 19. DK design system (2026-11-27)
+
+The interface follows the DK design system from `acpdk/diseno-base` (`docs/DESIGN.md`, `docs/UI.md` there). Details: [docs/design.md](docs/design.md).
+
+| Before | Now |
+|---|---|
+| Tailwind utilities and local tokens | `tokens.css` and `kit.css` copied unchanged by `pnpm design`, with Hanken Grotesk and IBM Plex Mono served from this origin |
+| React Aria Components (buttons, fields, modal) | Native elements with the kit's classes; `<dialog>` with `showModal` for the five allowed modals |
+| Header with links and a sign-out button | `.bar` with wordmark, command palette (Ctrl K) and settings (Ctrl ,); `.nav` with the organization switcher and the product's views, a drawer below 860 px |
+| Tabbed settings for the account and the organization | One Settings page in the kit's order; every section a page with Back |
+| Role editor and two-step setup in dialogs | Pages: `/o/$orgId/settings/roles/$roleId` and `/settings/two-factor` |
+| Organization menu | Selector dialog, with "New organization" as a request dialog |
+| Success messages under forms | Toasts ("Saved", "Copied") |
+| Theme from the system only | Light, system or dark in Settings › Appearance, stored like the kit (`acp-theme`) |
+
+Runtime dependencies drop `react-aria-components`; dev dependencies drop `tailwindcss` and `@tailwindcss/vite`. First load: sign-in 134.4 KB, signed-in home 137.1 KB (budget 150 KB). The CSP is unchanged: fonts load from `'self'` and the seal's mask is a `data:` image, already allowed by `img-src`.
+

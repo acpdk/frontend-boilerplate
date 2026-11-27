@@ -26,6 +26,7 @@ import { Route as AuthenticatedcoreSettingsIndexRouteImport } from './routes/_au
 import { Route as AuthenticatedcoreSettingsPrivacyRouteImport } from './routes/_authenticated/(core)/settings/privacy'
 import { Route as AuthenticatedcoreSettingsProfileRouteImport } from './routes/_authenticated/(core)/settings/profile'
 import { Route as AuthenticatedcoreSettingsSecurityRouteImport } from './routes/_authenticated/(core)/settings/security'
+import { Route as AuthenticatedcoreSettingsTwoFactorRouteImport } from './routes/_authenticated/(core)/settings/two-factor'
 import { Route as AuthenticatedOOrgIdappIndexRouteImport } from './routes/_authenticated/o/$orgId/(app)/index'
 import { Route as AuthenticatedOOrgIdcoreSettingsRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings'
 import { Route as AuthenticatedOOrgIdcoreSettingsIndexRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/index'
@@ -36,6 +37,7 @@ import { Route as AuthenticatedOOrgIdcoreSettingsDataRouteImport } from './route
 import { Route as AuthenticatedOOrgIdcoreSettingsGeneralRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/general'
 import { Route as AuthenticatedOOrgIdcoreSettingsMembersRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/members'
 import { Route as AuthenticatedOOrgIdcoreSettingsRolesRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/roles'
+import { Route as AuthenticatedOOrgIdcoreSettingsRolesRoleIdRouteImport } from './routes/_authenticated/o/$orgId/(core)/settings/roles_.$roleId'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -127,6 +129,12 @@ const AuthenticatedcoreSettingsSecurityRoute =
     path: '/security',
     getParentRoute: () => AuthenticatedcoreSettingsRoute,
   } as any)
+const AuthenticatedcoreSettingsTwoFactorRoute =
+  AuthenticatedcoreSettingsTwoFactorRouteImport.update({
+    id: '/two-factor',
+    path: '/two-factor',
+    getParentRoute: () => AuthenticatedcoreSettingsRoute,
+  } as any)
 const AuthenticatedOOrgIdappIndexRoute =
   AuthenticatedOOrgIdappIndexRouteImport.update({
     id: '/(app)/',
@@ -187,6 +195,12 @@ const AuthenticatedOOrgIdcoreSettingsRolesRoute =
     path: '/roles',
     getParentRoute: () => AuthenticatedOOrgIdcoreSettingsRoute,
   } as any)
+const AuthenticatedOOrgIdcoreSettingsRolesRoleIdRoute =
+  AuthenticatedOOrgIdcoreSettingsRolesRoleIdRouteImport.update({
+    id: '/roles_/$roleId',
+    path: '/roles/$roleId',
+    getParentRoute: () => AuthenticatedOOrgIdcoreSettingsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedcoreIndexRoute
@@ -204,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/settings/privacy': typeof AuthenticatedcoreSettingsPrivacyRoute
   '/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
   '/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
+  '/settings/two-factor': typeof AuthenticatedcoreSettingsTwoFactorRoute
   '/settings/': typeof AuthenticatedcoreSettingsIndexRoute
   '/o/$orgId/settings': typeof AuthenticatedOOrgIdcoreSettingsRouteWithChildren
   '/o/$orgId/': typeof AuthenticatedOOrgIdappIndexRoute
@@ -215,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/o/$orgId/settings/members': typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
   '/o/$orgId/settings/roles': typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
   '/o/$orgId/settings/': typeof AuthenticatedOOrgIdcoreSettingsIndexRoute
+  '/o/$orgId/settings/roles/$roleId': typeof AuthenticatedOOrgIdcoreSettingsRolesRoleIdRoute
 }
 export interface FileRoutesByTo {
   '/accept-invitation': typeof coreAcceptInvitationRoute
@@ -230,6 +246,7 @@ export interface FileRoutesByTo {
   '/settings/privacy': typeof AuthenticatedcoreSettingsPrivacyRoute
   '/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
   '/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
+  '/settings/two-factor': typeof AuthenticatedcoreSettingsTwoFactorRoute
   '/settings': typeof AuthenticatedcoreSettingsIndexRoute
   '/o/$orgId': typeof AuthenticatedOOrgIdappIndexRoute
   '/o/$orgId/settings/api-keys': typeof AuthenticatedOOrgIdcoreSettingsApiKeysRoute
@@ -240,6 +257,7 @@ export interface FileRoutesByTo {
   '/o/$orgId/settings/members': typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
   '/o/$orgId/settings/roles': typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
   '/o/$orgId/settings': typeof AuthenticatedOOrgIdcoreSettingsIndexRoute
+  '/o/$orgId/settings/roles/$roleId': typeof AuthenticatedOOrgIdcoreSettingsRolesRoleIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -259,6 +277,7 @@ export interface FileRoutesById {
   '/_authenticated/(core)/settings/privacy': typeof AuthenticatedcoreSettingsPrivacyRoute
   '/_authenticated/(core)/settings/profile': typeof AuthenticatedcoreSettingsProfileRoute
   '/_authenticated/(core)/settings/security': typeof AuthenticatedcoreSettingsSecurityRoute
+  '/_authenticated/(core)/settings/two-factor': typeof AuthenticatedcoreSettingsTwoFactorRoute
   '/_authenticated/(core)/settings/': typeof AuthenticatedcoreSettingsIndexRoute
   '/_authenticated/o/$orgId/(core)/settings': typeof AuthenticatedOOrgIdcoreSettingsRouteWithChildren
   '/_authenticated/o/$orgId/(app)/': typeof AuthenticatedOOrgIdappIndexRoute
@@ -270,6 +289,7 @@ export interface FileRoutesById {
   '/_authenticated/o/$orgId/(core)/settings/members': typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
   '/_authenticated/o/$orgId/(core)/settings/roles': typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
   '/_authenticated/o/$orgId/(core)/settings/': typeof AuthenticatedOOrgIdcoreSettingsIndexRoute
+  '/_authenticated/o/$orgId/(core)/settings/roles_/$roleId': typeof AuthenticatedOOrgIdcoreSettingsRolesRoleIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -289,6 +309,7 @@ export interface FileRouteTypes {
     | '/settings/privacy'
     | '/settings/profile'
     | '/settings/security'
+    | '/settings/two-factor'
     | '/settings/'
     | '/o/$orgId/settings'
     | '/o/$orgId/'
@@ -300,6 +321,7 @@ export interface FileRouteTypes {
     | '/o/$orgId/settings/members'
     | '/o/$orgId/settings/roles'
     | '/o/$orgId/settings/'
+    | '/o/$orgId/settings/roles/$roleId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/accept-invitation'
@@ -315,6 +337,7 @@ export interface FileRouteTypes {
     | '/settings/privacy'
     | '/settings/profile'
     | '/settings/security'
+    | '/settings/two-factor'
     | '/settings'
     | '/o/$orgId'
     | '/o/$orgId/settings/api-keys'
@@ -325,6 +348,7 @@ export interface FileRouteTypes {
     | '/o/$orgId/settings/members'
     | '/o/$orgId/settings/roles'
     | '/o/$orgId/settings'
+    | '/o/$orgId/settings/roles/$roleId'
   id:
     | '__root__'
     | '/_authenticated'
@@ -343,6 +367,7 @@ export interface FileRouteTypes {
     | '/_authenticated/(core)/settings/privacy'
     | '/_authenticated/(core)/settings/profile'
     | '/_authenticated/(core)/settings/security'
+    | '/_authenticated/(core)/settings/two-factor'
     | '/_authenticated/(core)/settings/'
     | '/_authenticated/o/$orgId/(core)/settings'
     | '/_authenticated/o/$orgId/(app)/'
@@ -354,6 +379,7 @@ export interface FileRouteTypes {
     | '/_authenticated/o/$orgId/(core)/settings/members'
     | '/_authenticated/o/$orgId/(core)/settings/roles'
     | '/_authenticated/o/$orgId/(core)/settings/'
+    | '/_authenticated/o/$orgId/(core)/settings/roles_/$roleId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -490,6 +516,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedcoreSettingsSecurityRouteImport
       parentRoute: typeof AuthenticatedcoreSettingsRoute
     }
+    '/_authenticated/(core)/settings/two-factor': {
+      id: '/_authenticated/(core)/settings/two-factor'
+      path: '/two-factor'
+      fullPath: '/settings/two-factor'
+      preLoaderRoute: typeof AuthenticatedcoreSettingsTwoFactorRouteImport
+      parentRoute: typeof AuthenticatedcoreSettingsRoute
+    }
     '/_authenticated/o/$orgId/(app)/': {
       id: '/_authenticated/o/$orgId/(app)/'
       path: '/'
@@ -560,6 +593,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOOrgIdcoreSettingsRolesRouteImport
       parentRoute: typeof AuthenticatedOOrgIdcoreSettingsRoute
     }
+    '/_authenticated/o/$orgId/(core)/settings/roles_/$roleId': {
+      id: '/_authenticated/o/$orgId/(core)/settings/roles_/$roleId'
+      path: '/roles/$roleId'
+      fullPath: '/o/$orgId/settings/roles/$roleId'
+      preLoaderRoute: typeof AuthenticatedOOrgIdcoreSettingsRolesRoleIdRouteImport
+      parentRoute: typeof AuthenticatedOOrgIdcoreSettingsRoute
+    }
   }
 }
 
@@ -567,6 +607,7 @@ interface AuthenticatedcoreSettingsRouteChildren {
   AuthenticatedcoreSettingsPrivacyRoute: typeof AuthenticatedcoreSettingsPrivacyRoute
   AuthenticatedcoreSettingsProfileRoute: typeof AuthenticatedcoreSettingsProfileRoute
   AuthenticatedcoreSettingsSecurityRoute: typeof AuthenticatedcoreSettingsSecurityRoute
+  AuthenticatedcoreSettingsTwoFactorRoute: typeof AuthenticatedcoreSettingsTwoFactorRoute
   AuthenticatedcoreSettingsIndexRoute: typeof AuthenticatedcoreSettingsIndexRoute
 }
 
@@ -578,6 +619,8 @@ const AuthenticatedcoreSettingsRouteChildren: AuthenticatedcoreSettingsRouteChil
       AuthenticatedcoreSettingsProfileRoute,
     AuthenticatedcoreSettingsSecurityRoute:
       AuthenticatedcoreSettingsSecurityRoute,
+    AuthenticatedcoreSettingsTwoFactorRoute:
+      AuthenticatedcoreSettingsTwoFactorRoute,
     AuthenticatedcoreSettingsIndexRoute: AuthenticatedcoreSettingsIndexRoute,
   }
 
@@ -595,6 +638,7 @@ interface AuthenticatedOOrgIdcoreSettingsRouteChildren {
   AuthenticatedOOrgIdcoreSettingsMembersRoute: typeof AuthenticatedOOrgIdcoreSettingsMembersRoute
   AuthenticatedOOrgIdcoreSettingsRolesRoute: typeof AuthenticatedOOrgIdcoreSettingsRolesRoute
   AuthenticatedOOrgIdcoreSettingsIndexRoute: typeof AuthenticatedOOrgIdcoreSettingsIndexRoute
+  AuthenticatedOOrgIdcoreSettingsRolesRoleIdRoute: typeof AuthenticatedOOrgIdcoreSettingsRolesRoleIdRoute
 }
 
 const AuthenticatedOOrgIdcoreSettingsRouteChildren: AuthenticatedOOrgIdcoreSettingsRouteChildren =
@@ -615,6 +659,8 @@ const AuthenticatedOOrgIdcoreSettingsRouteChildren: AuthenticatedOOrgIdcoreSetti
       AuthenticatedOOrgIdcoreSettingsRolesRoute,
     AuthenticatedOOrgIdcoreSettingsIndexRoute:
       AuthenticatedOOrgIdcoreSettingsIndexRoute,
+    AuthenticatedOOrgIdcoreSettingsRolesRoleIdRoute:
+      AuthenticatedOOrgIdcoreSettingsRolesRoleIdRoute,
   }
 
 const AuthenticatedOOrgIdcoreSettingsRouteWithChildren =

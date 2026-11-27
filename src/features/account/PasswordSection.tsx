@@ -1,12 +1,11 @@
 import type { FormEvent } from "react";
-import { Form } from "react-aria-components";
 import { m } from "#src/core/i18n/messages.ts";
 import { Button } from "#src/core/ui/Button.tsx";
+import { TextField } from "#src/core/ui/Field.tsx";
 import { field } from "#src/core/ui/form.ts";
-import { Notice } from "#src/core/ui/Notice.tsx";
+import { Group } from "#src/core/ui/Group.tsx";
 import { ProblemAlert } from "#src/core/ui/ProblemAlert.tsx";
-import { Section } from "#src/core/ui/Section.tsx";
-import { TextField } from "#src/core/ui/TextField.tsx";
+import { toast } from "#src/core/ui/Toast.tsx";
 import { useChangePassword } from "./queries.ts";
 
 export function PasswordSection() {
@@ -19,13 +18,18 @@ export function PasswordSection() {
     const current = field(data, "current");
     change.mutate(
       { new_password: field(data, "password"), ...(current ? { current_password: current } : {}) },
-      { onSuccess: () => form.reset() },
+      {
+        onSuccess: () => {
+          form.reset();
+          toast(m.security_password_changed);
+        },
+      },
     );
   }
 
   return (
-    <Section title={m.security_password_title} description={m.security_password_description}>
-      <Form onSubmit={submit} className="flex max-w-sm flex-col gap-4">
+    <Group title={m.security_password_title} description={m.security_password_description}>
+      <form className="stack" onSubmit={submit}>
         <TextField label={m.security_current_password} name="current" type="password" autoComplete="current-password" />
         <TextField
           label={m.auth_new_password}
@@ -34,14 +38,15 @@ export function PasswordSection() {
           autoComplete="new-password"
           description={m.auth_password_rules}
           minLength={8}
-          isRequired
+          required
         />
         <ProblemAlert error={change.error} messages={{ unauthenticated: m.security_current_password_wrong }} />
-        {change.isSuccess && <Notice>{m.security_password_changed}</Notice>}
-        <Button type="submit" isPending={change.isPending}>
-          {m.auth_save_password}
-        </Button>
-      </Form>
-    </Section>
+        <div>
+          <Button type="submit" pending={change.isPending}>
+            {m.auth_save_password}
+          </Button>
+        </div>
+      </form>
+    </Group>
   );
 }

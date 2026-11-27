@@ -9,7 +9,7 @@ test("organizations: invitations, permissions, roles, API keys, audit log and ow
   await page.getByRole("button", { name: "New organization" }).click();
   await page.getByLabel("Organization name").fill("Acme");
   await page.getByRole("button", { name: "Create organization" }).click();
-  await expect(page.getByRole("heading", { name: "Acme settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
   const orgPath = new URL(page.url()).pathname.replace(/\/settings\/members$/, "");
 
   await page.getByLabel("Email").fill(member);
@@ -24,7 +24,7 @@ test("organizations: invitations, permissions, roles, API keys, audit log and ow
   await expect(memberPage).toHaveURL(new RegExp(`${orgPath}$`));
   await expect(memberPage.getByRole("button", { name: "Organization: Acme" })).toBeVisible();
 
-  await memberPage.getByRole("link", { name: "Organization settings" }).click();
+  await memberPage.getByRole("link", { name: "Settings" }).click();
   await memberPage.getByRole("link", { name: "Members" }).click();
   await expect(memberPage.getByRole("list", { name: "Members" }).getByRole("listitem")).toHaveCount(2);
   await expect(memberPage.getByRole("button", { name: "Send invitation" })).toHaveCount(0);
@@ -43,12 +43,13 @@ test("organizations: invitations, permissions, roles, API keys, audit log and ow
   await expect(memberPage.getByRole("heading", { name: "You do not have permission to do that." })).toBeVisible();
 
   await page.goto(`${orgPath}/settings/roles`);
-  await page.getByRole("button", { name: "New role" }).click();
+  await page.getByRole("link", { name: "New role" }).click();
   await page.getByLabel("Role name").fill("Auditor");
-  await page.getByRole("dialog").getByText("View audit log").click();
+  await page.getByText("View audit log").click();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Auditor", { exact: true })).toBeVisible();
 
+  await page.goto("/settings");
   await page.getByRole("link", { name: "API keys" }).click();
   await page.getByLabel("Key name").fill("CI");
   await page.getByText("View members", { exact: true }).click();
@@ -56,15 +57,17 @@ test("organizations: invitations, permissions, roles, API keys, audit log and ow
   await expect(page.getByRole("figure", { name: "New API key" })).toContainText("sk_");
   await expect(page.getByRole("list", { name: "API keys" })).toContainText("CI");
 
-  await page.getByRole("link", { name: "Audit log" }).click();
+  await page.goto(`${orgPath}/settings/audit-log`);
   const log = page.getByRole("list", { name: "Audit log" });
   await expect(log).toContainText("Invitation sent");
   await expect(log).toContainText("Role created");
   await expect(log).toContainText("API key created");
 
-  await page.getByRole("link", { name: "Members" }).click();
-  await page.getByLabel("Role of Bob Member").selectOption({ label: "Admin" });
-  await page.getByRole("link", { name: "General" }).click();
+  await page.goto(`${orgPath}/settings/members`);
+  await page.getByRole("button", { name: /^Role of Bob Member/ }).click();
+  await page.getByRole("dialog").getByRole("option", { name: "Admin" }).click();
+  await expect(page.getByRole("button", { name: "Role of Bob Member: Admin" })).toBeVisible();
+  await page.goto(`${orgPath}/settings/general`);
   await page.getByRole("button", { name: "Transfer ownership" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Transfer ownership" }).click();
   await expect(page.getByRole("button", { name: "Leave organization" })).toBeVisible();

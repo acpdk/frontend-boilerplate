@@ -39,7 +39,7 @@ test("personal and organization exports, and account deletion with a grace perio
   expect(personal.format).toContain("backend-export-v1");
   expect(JSON.stringify(personal.data)).toContain("Pia Privacy");
 
-  await page.getByRole("link", { name: "Organization settings" }).click();
+  await page.goto("/settings");
   await page.getByRole("link", { name: "Data", exact: true }).click();
   await page.getByRole("button", { name: "Request export" }).click();
   const orgExports = page.getByRole("list", { name: "Data exports" });

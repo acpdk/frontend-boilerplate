@@ -1,8 +1,7 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
-import { formatDateTime } from "#src/core/i18n/format.ts";
 import { type MessageKey, m } from "#src/core/i18n/messages.ts";
-import { Button } from "#src/core/ui/Button.tsx";
-import { Section } from "#src/core/ui/Section.tsx";
+import { EventList } from "#src/core/ui/EventList.tsx";
+import { Group } from "#src/core/ui/Group.tsx";
 import { securityLogQuery } from "./queries.ts";
 
 const actions: Partial<Record<string, MessageKey>> = {
@@ -23,31 +22,11 @@ const actions: Partial<Record<string, MessageKey>> = {
 };
 
 export function SecurityLogSection() {
-  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(securityLogQuery);
+  const log = useSuspenseInfiniteQuery(securityLogQuery);
 
   return (
-    <Section title={m.security_log_title} description={m.security_log_description}>
-      <ul className="flex flex-col divide-y divide-line text-sm">
-        {data.pages.flat().map((event) => {
-          const label = actions[event.action];
-          return (
-            <li key={event.id} className="flex justify-between gap-4 py-2">
-              <span>{label ? m[label] : event.action}</span>
-              <span className="text-muted">
-                {formatDateTime(event.at)}
-                {event.ip_prefix && ` · ${event.ip_prefix}`}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      {hasNextPage && (
-        <div>
-          <Button variant="secondary" isPending={isFetchingNextPage} onPress={() => fetchNextPage()}>
-            {m.common_load_more}
-          </Button>
-        </div>
-      )}
-    </Section>
+    <Group title={m.security_log_title} description={m.security_log_description}>
+      <EventList label={m.security_log_title} log={log} name={(action) => actions[action]} />
+    </Group>
   );
 }

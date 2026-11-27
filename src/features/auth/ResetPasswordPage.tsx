@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { m } from "#src/core/i18n/messages.ts";
 import { urlToken } from "#src/core/session/url-secrets.ts";
-import { Notice } from "#src/core/ui/Notice.tsx";
-import { AuthLayout } from "./AuthLayout.tsx";
+import { Notice } from "#src/core/ui/Banner.tsx";
+import { Gate } from "#src/core/ui/Gate.tsx";
 import { NewPasswordForm } from "./NewPasswordForm.tsx";
 import { useResetPassword } from "./queries.ts";
 
@@ -11,10 +11,10 @@ export function ResetPasswordPage() {
   const reset = useResetPassword();
 
   return (
-    <AuthLayout
+    <Gate
       title={m.auth_reset_title}
       footer={
-        <Link to="/sign-in" search={{ next: "/" }} className="underline">
+        <Link to="/sign-in" search={{ next: "/" }}>
           {m.auth_back_to_sign_in}
         </Link>
       }
@@ -25,9 +25,9 @@ export function ResetPasswordPage() {
         <NewPasswordForm
           onSubmit={(password) => reset.mutate({ token, password })}
           error={reset.error}
-          isPending={reset.isPending}
+          pending={reset.isPending}
         />
       )}
-    </AuthLayout>
+    </Gate>
   );
 }

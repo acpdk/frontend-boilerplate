@@ -12,9 +12,12 @@ Budget: about 30 minutes once the backend routes exist. The guide was checked by
 | `queryClient` | `#src/core/api/query-client.ts` |
 | `m` (messages) | `#src/core/i18n/messages.ts` |
 | `formatDateTime` | `#src/core/i18n/format.ts` |
-| `Button`, `TextField`, `Section`, `Notice`, `ConfirmButton`, `ProblemAlert` | `#src/core/ui/<Name>.tsx` |
-| `field` (read a form value) | `#src/core/ui/form.ts` |
-| `Form` | `react-aria-components` |
+| `Button`, `ConfirmButton`, `ProblemAlert`, `Empty`, `Page` | `#src/core/ui/<Name>.tsx` |
+| `TextField`, `TextArea`, `SelectField`, `CheckList` | `#src/core/ui/Field.tsx` |
+| `Group`, `Row`, `Setting`, `LinkRow` | `#src/core/ui/Group.tsx` |
+| `Notice`, `Alert` | `#src/core/ui/Banner.tsx` |
+| `toast`, `copyText` | `#src/core/ui/Toast.tsx`, `#src/core/ui/copy.ts` |
+| `field`, `values` (read form values) | `#src/core/ui/form.ts` |
 | `useOrg`, `requirePermission` | `#src/features/orgs/permissions.ts` |
 | `RequireFeature` | `#src/features/billing/RequireFeature.tsx` |
 | `useConsent` | `#src/features/privacy/queries.ts` |
@@ -77,28 +80,31 @@ Rules:
 
 ## 3. The page
 
-Create `src/app/features/<module>/<Module>Page.tsx`. Build it from `src/core/ui` (`Button`, `TextField` with `multiline`, `Section`, `ConfirmButton`, `ProblemAlert`, `Notice`) and these hooks:
+Create `src/app/features/<module>/<Module>Page.tsx`. Screens follow the DK design system ([design.md](design.md)): the components in `src/core/ui` render the kit's classes, so a screen never writes its own CSS or colors.
 
 - `useOrg()` returns the active organization and `can(permission)`. Hide what the member cannot do; the backend still decides.
 - `useSuspenseQuery(notesQuery(org.id))` reads data that the route loader already fetched, so the page never shows a spinner.
-- Forms are native: `<Form onSubmit>` from `react-aria-components`, `new FormData(event.currentTarget)` and `field(form, "name")`.
-- Give each list an `aria-label` (users of assistive technology and the end-to-end tests find it by that name).
-- Use `ConfirmButton` for actions that destroy something hard to recreate (members, keys, organizations). Removing an item the user just wrote can be a plain `Button`.
-- `<ProblemAlert error={mutation.error} />` under each form shows the right message for every problem type.
-- Text comes from `m.*` only.
+- Forms are native: `<form className="stack" onSubmit>`, `new FormData(event.currentTarget)` and `field(form, "name")`. Fields show the browser's validation message under the input.
+- One `variant="primary"` button per view: the main action. Everything else is the default secondary button, `danger` for destructive text buttons.
+- Lists are `<ul className="list" aria-label=…>` with one `Row` per item. The label is how assistive technology and the end-to-end tests find the list.
+- Use `ConfirmButton` for actions that cannot be undone (members, keys, organizations). Removing an item the user just wrote can be a plain `Button`.
+- `<ProblemAlert error={mutation.error} />` under each form shows the right message for every problem type. Confirm a finished action with `toast(m.…)`.
+- Editing something with more than two fields, a flow of several steps or a detail view is a page with Back (`Page`, its own route), never a dialog. Dialogs are only for confirmation, a quick one-field request and choosing one option.
+- Text comes from `m.*` only, in sentence case, addressing the user directly.
 
 The complete page, `src/app/features/notes/NotesPage.tsx`:
 
 ```tsx
 import { useSuspenseQuery } from "@tanstack/react-query";
 import type { FormEvent } from "react";
-import { Form } from "react-aria-components";
 import { formatDateTime } from "#src/core/i18n/format.ts";
 import { m } from "#src/core/i18n/messages.ts";
 import { Button } from "#src/core/ui/Button.tsx";
+import { Empty } from "#src/core/ui/Empty.tsx";
+import { TextArea } from "#src/core/ui/Field.tsx";
 import { field } from "#src/core/ui/form.ts";
+import { Row } from "#src/core/ui/Group.tsx";
 import { ProblemAlert } from "#src/core/ui/ProblemAlert.tsx";
-import { TextField } from "#src/core/ui/TextField.tsx";
 import { useOrg } from "#src/features/orgs/permissions.ts";
 import { NOTES_WRITE, notesQuery, useCreateNote, useDeleteNote } from "./queries.ts";
 
@@ -115,40 +121,43 @@ export function NotesPage() {
   }
 
   return (
-    <main className="flex max-w-2xl flex-col gap-6 p-6">
-      <h1 className="text-2xl font-semibold">{m.product_notes_title}</h1>
+    <div className="stack">
+      <div className="view-head">
+        <h1>{m.product_notes_title}</h1>
+      </div>
       {can(NOTES_WRITE) && (
-        <Form onSubmit={submit} className="flex flex-col gap-4">
-          <TextField label={m.product_notes_new} name="body" maxLength={10_000} isRequired multiline />
+        <form className="stack" onSubmit={submit}>
+          <TextArea label={m.product_notes_new} name="body" maxLength={10_000} required />
           <ProblemAlert error={create.error} />
           <div>
-            <Button type="submit" isPending={create.isPending}>
+            <Button variant="primary" type="submit" pending={create.isPending}>
               {m.product_notes_add}
             </Button>
           </div>
-        </Form>
+        </form>
       )}
-      {notes.length === 0 && <p className="text-muted">{m.product_notes_empty}</p>}
-      <ul aria-label={m.product_notes_title} className="flex flex-col divide-y divide-line">
-        {notes.map((note) => (
-          <li key={note.id} className="flex items-start justify-between gap-4 py-3">
-            <div className="flex min-w-0 flex-col gap-1">
-              <p className="whitespace-pre-wrap break-words">{note.body}</p>
-              <span className="text-sm text-muted">{formatDateTime(note.created_at)}</span>
-            </div>
-            {can(NOTES_WRITE) && (
-              <Button variant="secondary" onPress={() => remove.mutate(note.id)}>
-                {m.common_remove}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {notes.length === 0 ? (
+        <Empty title={m.product_notes_empty} />
+      ) : (
+        <ul aria-label={m.product_notes_title} className="list">
+          {notes.map((note) => (
+            <Row key={note.id} title={note.body} sub={formatDateTime(note.created_at)}>
+              {can(NOTES_WRITE) && (
+                <Button variant="danger" size="sm" onClick={() => remove.mutate(note.id)}>
+                  {m.common_remove}
+                </Button>
+              )}
+            </Row>
+          ))}
+        </ul>
+      )}
       <ProblemAlert error={remove.error} />
-    </main>
+    </div>
   );
 }
 ```
+
+Pages inside the organization shell render in the view next to the navigation. A route that is a page with Back (settings, editors, detail views) sets `staticData: { page: true }` on its layout route and renders `<Page title parent>`; `src/routes/_authenticated/o/$orgId/(core)/settings.tsx` and `src/features/orgs/RolePage.tsx` show both halves.
 
 ## 4. The route
 
@@ -175,14 +184,14 @@ In `src/app/product.ts`:
 
 ```ts
 navigation: [
-  { to: "/o/$orgId", label: "product_nav_home" },
-  { to: "/o/$orgId/notes", label: "product_nav_notes", permission: "notes.read" },
+  { to: "/o/$orgId", label: "product_nav_home", icon: "star" },
+  { to: "/o/$orgId/notes", label: "product_nav_notes", icon: "edit", permission: "notes.read" },
 ],
 permissions: { "notes.read": "product_permission_notes_read", "notes.write": "product_permission_notes_write" },
 events: { "notes.created": "product_event_note_created", "notes.deleted": "product_event_note_deleted" },
 ```
 
-- `navigation` items with a `permission` are hidden from members who lack it.
+- `navigation` items with a `permission` are hidden from members who lack it. `icon` is a name from the DK icon set (`src/core/ui/dk/icons.ts`); the items also appear in the command palette (Ctrl K).
 - `permissions` labels the module's permissions in the role editor and the API key form.
 - `events` labels the module's audit actions in the organization audit log.
 
@@ -213,7 +222,7 @@ pnpm e2e <module>
 
 - [ ] `openapi.json`, `openapi.lock` and `schema.d.ts` updated together
 - [ ] `queries.ts` with typed calls only
-- [ ] page using `useOrg`, `useSuspenseQuery`, core UI and `m.*`
+- [ ] page using `useOrg`, `useSuspenseQuery`, core UI and `m.*`; one primary action, no CSS of its own
 - [ ] route with `requirePermission` and a loader
 - [ ] navigation, permission and event labels in `product.ts`
 - [ ] messages in every locale

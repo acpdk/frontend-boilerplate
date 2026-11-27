@@ -8,11 +8,13 @@ import { loadLocale } from "./core/i18n/messages.ts";
 import { installTrustedTypesPolicy } from "./core/security/trusted-types.ts";
 import { listenForSignOut } from "./core/session/sign-out.ts";
 import { captureUrlSecrets } from "./core/session/url-secrets.ts";
+import { applyTheme, savedTheme } from "./core/ui/theme.ts";
 import { router } from "./router.tsx";
 import "./styles.css";
 
 captureUrlSecrets(globalThis.location, globalThis.history);
 installTrustedTypesPolicy();
+applyTheme(savedTheme());
 await loadLocale();
 listenForSignOut();
 

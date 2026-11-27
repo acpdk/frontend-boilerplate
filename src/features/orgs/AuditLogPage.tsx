@@ -1,9 +1,9 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { product } from "#src/app/product.ts";
-import { formatDateTime } from "#src/core/i18n/format.ts";
-import { type MessageKey, m } from "#src/core/i18n/messages.ts";
-import { Button } from "#src/core/ui/Button.tsx";
-import { Section } from "#src/core/ui/Section.tsx";
+import type { MessageKey } from "#src/core/i18n/messages.ts";
+import { m } from "#src/core/i18n/messages.ts";
+import { EventList } from "#src/core/ui/EventList.tsx";
+import { Page } from "#src/core/ui/Page.tsx";
 import { useOrg } from "./permissions.ts";
 import { auditLogQuery } from "./queries.ts";
 
@@ -24,33 +24,17 @@ const actions: Partial<Record<string, MessageKey>> = {
 
 export function AuditLogPage() {
   const { org } = useOrg();
-  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(auditLogQuery(org.id));
-  const events = data.pages.flat();
+  const log = useSuspenseInfiniteQuery(auditLogQuery(org.id));
 
   return (
-    <Section title={m.org_tab_audit_log} description={m.org_audit_log_description}>
-      {events.length === 0 && <p className="text-sm text-muted">{m.org_audit_log_empty}</p>}
-      <ul aria-label={m.org_tab_audit_log} className="flex flex-col divide-y divide-line text-sm">
-        {events.map((event) => {
-          const label = actions[event.action] ?? product.events?.[event.action];
-          return (
-            <li key={event.id} className="flex justify-between gap-4 py-2">
-              <span>{label ? m[label] : event.action}</span>
-              <span className="text-muted">
-                {formatDateTime(event.at)}
-                {event.ip_prefix && ` · ${event.ip_prefix}`}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      {hasNextPage && (
-        <div>
-          <Button variant="secondary" isPending={isFetchingNextPage} onPress={() => fetchNextPage()}>
-            {m.common_load_more}
-          </Button>
-        </div>
-      )}
-    </Section>
+    <Page title={m.org_tab_audit_log} parent="/settings">
+      <p className="page-lead">{m.org_audit_log_description}</p>
+      <EventList
+        label={m.org_tab_audit_log}
+        log={log}
+        name={(action) => actions[action] ?? product.events?.[action]}
+        empty={m.org_audit_log_empty}
+      />
+    </Page>
   );
 }

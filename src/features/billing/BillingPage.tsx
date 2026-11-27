@@ -6,10 +6,11 @@ import type { Plan } from "#src/core/api/pending.ts";
 import { formatDateTime } from "#src/core/i18n/format.ts";
 import { locale, type MessageKey, m } from "#src/core/i18n/messages.ts";
 import { meQuery } from "#src/core/session/queries.ts";
+import { Notice } from "#src/core/ui/Banner.tsx";
 import { Button } from "#src/core/ui/Button.tsx";
-import { Notice } from "#src/core/ui/Notice.tsx";
+import { Group, Row } from "#src/core/ui/Group.tsx";
+import { Page } from "#src/core/ui/Page.tsx";
 import { ProblemAlert } from "#src/core/ui/ProblemAlert.tsx";
-import { Section } from "#src/core/ui/Section.tsx";
 import { BILLING_MANAGE, useOrg } from "../orgs/permissions.ts";
 import { billingConfigured, loadPaddle, onPaddleEvent } from "./paddle.ts";
 import { billingQuery, plansQuery, pricesQuery, usePortal } from "./queries.ts";
@@ -64,58 +65,59 @@ export function BillingPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <Page title={m.org_tab_billing} parent="/settings">
       {confirming && <Notice>{m.billing_confirming}</Notice>}
       {!billingConfigured() && <Notice>{m.billing_not_configured}</Notice>}
-      <Section title={m.billing_plans_title}>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <Group title={m.billing_plans_title}>
+        <div className="cards">
           <PlanCard plan={catalog.free} current={billing.entitlements.plans.includes("free")} />
           {Object.entries(catalog.plans).map(([key, plan]) => (
             <PlanCard key={key} plan={plan} current={billing.entitlements.plans.includes(key)}>
               {manage &&
                 !billing.entitlements.plans.includes(key) &&
                 plan.prices.map((priceId) => (
-                  <Button key={priceId} onPress={() => subscribe(priceId)}>
+                  <Button key={priceId} onClick={() => subscribe(priceId)}>
                     {prices?.get(priceId) ?? m.billing_choose(plan.name)}
                   </Button>
                 ))}
             </PlanCard>
           ))}
         </div>
-      </Section>
+      </Group>
       {billing.subscriptions.length > 0 && (
-        <Section title={m.billing_subscriptions_title}>
-          <ul aria-label={m.billing_subscriptions_title} className="flex flex-col divide-y divide-line text-sm">
+        <Group title={m.billing_subscriptions_title}>
+          <ul aria-label={m.billing_subscriptions_title} className="list">
             {billing.subscriptions.map((subscription) => (
-              <li key={subscription.id} className="flex flex-col gap-1 py-2">
-                <span className="font-medium">{statusLabel(subscription.status)}</span>
-                {subscription.current_period_end && (
-                  <span className="text-muted">
-                    {m.billing_period_end(formatDateTime(subscription.current_period_end))}
-                  </span>
-                )}
-                {subscription.scheduled_change && subscription.scheduled_change_at && (
-                  <span className="text-muted">
-                    {m.billing_scheduled(
+              <Row
+                key={subscription.id}
+                wrap
+                title={statusLabel(subscription.status)}
+                sub={[
+                  subscription.current_period_end &&
+                    m.billing_period_end(formatDateTime(subscription.current_period_end)),
+                  subscription.scheduled_change &&
+                    subscription.scheduled_change_at &&
+                    m.billing_scheduled(
                       subscription.scheduled_change,
                       formatDateTime(subscription.scheduled_change_at),
-                    )}
-                  </span>
-                )}
-              </li>
+                    ),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              />
             ))}
           </ul>
           {manage && billing.checkout.customerId && (
             <div>
-              <Button variant="secondary" isPending={portal.isPending} onPress={() => portal.mutate()}>
+              <Button pending={portal.isPending} onClick={() => portal.mutate()}>
                 {m.billing_manage}
               </Button>
             </div>
           )}
           <ProblemAlert error={portal.error} />
-        </Section>
+        </Group>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -126,21 +128,23 @@ function statusLabel(status: string): string {
 
 function PlanCard({ plan, current, children }: { plan: Plan; current: boolean; children?: ReactNode }) {
   return (
-    <article aria-label={plan.name} className="flex flex-col gap-3 rounded-lg border border-line p-4">
-      <h3 className="flex items-center gap-2 font-semibold">
-        {plan.name}
-        {current && <span className="rounded bg-accent/15 px-2 text-xs text-accent">{m.billing_current}</span>}
-      </h3>
-      <ul className="flex flex-col gap-1 text-sm text-muted">
-        {plan.features.map((feature) => {
-          const label = product.features?.[feature];
-          return <li key={feature}>{label ? m[label] : feature}</li>;
-        })}
-        {Object.entries(plan.limits).map(([name, value]) => (
-          <li key={name}>{name === "members" ? m.billing_limit_members(value) : `${name}: ${value}`}</li>
-        ))}
-      </ul>
-      {children}
+    <article aria-label={plan.name} className="card">
+      <div className="card-body stack">
+        <div className="row">
+          <h4 className="card-title">{plan.name}</h4>
+          {current && <span className="badge badge-ok">{m.billing_current}</span>}
+        </div>
+        <ul className="hint">
+          {plan.features.map((feature) => {
+            const label = product.features?.[feature];
+            return <li key={feature}>{label ? m[label] : feature}</li>;
+          })}
+          {Object.entries(plan.limits).map(([name, value]) => (
+            <li key={name}>{name === "members" ? m.billing_limit_members(value) : `${name}: ${value}`}</li>
+          ))}
+        </ul>
+        {children}
+      </div>
     </article>
   );
 }

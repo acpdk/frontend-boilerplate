@@ -1,6 +1,6 @@
 import { Problem } from "../api/problem.ts";
 import { m } from "../i18n/messages.ts";
-import { Alert } from "./Alert.tsx";
+import { Alert } from "./Banner.tsx";
 
 interface ProblemAlertProps {
   error: Error | null;

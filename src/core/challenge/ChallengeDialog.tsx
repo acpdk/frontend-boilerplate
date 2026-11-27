@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { m } from "../i18n/messages.ts";
 import type { Retry } from "../session/recovery.ts";
-import { Alert } from "../ui/Alert.tsx";
+import { Alert } from "../ui/Banner.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
+import { savedTheme } from "../ui/theme.ts";
 import { loadTurnstile, turnstileSiteKey } from "./turnstile.ts";
 
 export function ChallengeDialog({ finish }: { finish: (retry: Retry | undefined) => void }) {
@@ -26,7 +27,7 @@ export function ChallengeDialog({ finish }: { finish: (retry: Retry | undefined)
         }
         const widget = turnstile.render(element, {
           sitekey,
-          theme: "auto",
+          theme: savedTheme(),
           callback: (token) => finish({ headers: { "x-turnstile-token": token } }),
           "error-callback": () => setFailed(true),
         });
@@ -40,13 +41,14 @@ export function ChallengeDialog({ finish }: { finish: (retry: Retry | undefined)
   }, [finish]);
 
   return (
-    <Dialog title={m.challenge_title} isOpen onOpenChange={() => finish(undefined)}>
-      <p className="text-sm text-muted">{m.challenge_description}</p>
-      <div ref={container} className="min-h-16" />
+    <Dialog
+      title={m.challenge_title}
+      description={m.challenge_description}
+      onClose={() => finish(undefined)}
+      actions={<Button onClick={() => finish(undefined)}>{m.common_cancel}</Button>}
+    >
+      <div ref={container} />
       {failed && <Alert>{m.problem_challenge}</Alert>}
-      <Button variant="secondary" onPress={() => finish(undefined)}>
-        {m.common_cancel}
-      </Button>
     </Dialog>
   );
 }

@@ -8,12 +8,20 @@ export const router = createRouter({
   context: { queryClient },
   defaultPreload: "intent",
   defaultPreloadStaleTime: 0,
-  defaultPendingComponent: () => <p className="p-6 text-muted">{m.common_loading}</p>,
+  defaultPendingComponent: () => (
+    <div className="loading" role="status">
+      <span className="spinner" />
+      <span>{m.common_loading}</span>
+    </div>
+  ),
   scrollRestoration: true,
 });
 
 declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;
+  }
+  interface StaticDataRouteOption {
+    page?: boolean;
   }
 }
