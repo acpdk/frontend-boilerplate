@@ -11,7 +11,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/precompress.ts && node scripts/size-budget.ts",
+    "build": "vite build && node scripts/app-links.ts && node scripts/precompress.ts && node scripts/size-budget.ts",
     "preview": "PORT=5173 SITE_ROOT=dist UPSTREAM_HOST=127.0.0.1 caddy run --config deploy/Caddyfile --adapter caddyfile",
     "api": "node scripts/api.ts",
     "design": "node scripts/design.ts",

@@ -53,10 +53,11 @@ Then:
 | Paddle | Client-side token and environment (`PADDLE_CLIENT_TOKEN`, `PADDLE_ENVIRONMENT`); approve the app domain under Checkout settings |
 | Turnstile | Required: the backend refuses to start in production without its secret. A widget for the app and staging hosts; the site key goes in `TURNSTILE_SITE_KEY` |
 | Google (OIDC) | Redirect URI `https://app.example.com/auth/callback/google` |
+| Mobile app ([`app-boilerplate`](https://github.com/acpdk/app-boilerplate)) | Optional. `APP_LINKS_APPLE_APP_IDS` (`TEAMID.bundle.id`, comma separated), `APP_LINKS_ANDROID_PACKAGE` and `APP_LINKS_ANDROID_FINGERPRINTS` (SHA-256 of the Play app signing and upload certificates, `AB:CD:…`). The build then writes `/.well-known/apple-app-site-association` (Universal Links and passkeys) and `/.well-known/assetlinks.json` (App Links and passkeys); without them neither file exists. Email links, the OIDC callback and invitations then open the app when it is installed. The backend needs the same Android certificates as base64url in `IDENTITY_ANDROID_APK_KEY_HASHES` |
 
 ## GitHub
 
-Create the environments `staging` and `production` with the variables `TURNSTILE_SITE_KEY`, `PADDLE_CLIENT_TOKEN` and `PADDLE_ENVIRONMENT`; they are compiled into the image. Protect `production` with required reviewers. `release.yml` needs no other secret: it pushes to GHCR with the workflow token.
+Create the environments `staging` and `production` with the variables `TURNSTILE_SITE_KEY`, `PADDLE_CLIENT_TOKEN` and `PADDLE_ENVIRONMENT` (and, with a mobile app, the three `APP_LINKS_*` variables); they are compiled into the image. Protect `production` with required reviewers. `release.yml` needs no other secret: it pushes to GHCR with the workflow token.
 
 ## Release
 

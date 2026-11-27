@@ -652,3 +652,14 @@ The interface follows the DK design system from `acpdk/diseno-base` (`docs/DESIG
 
 Runtime dependencies drop `react-aria-components`; dev dependencies drop `tailwindcss` and `@tailwindcss/vite`. First load: sign-in 134.4 KB, signed-in home 137.1 KB (budget 150 KB). The CSP is unchanged: fonts load from `'self'` and the seal's mask is a `data:` image, already allowed by `img-src`.
 
+## 20. Mobile app links (2026-11-27)
+
+[`app-boilerplate`](https://github.com/acpdk/app-boilerplate) opens the same email links as this app (`/verify-email`, `/reset-password`, `/magic-link`, `/accept-invitation`) and the OIDC callback (`/auth/callback/*`) when it is installed, and uses passkeys for this domain. Both platforms check that through files on this origin:
+
+| File | Written when | Contents |
+|---|---|---|
+| `/.well-known/apple-app-site-association` | `APP_LINKS_APPLE_APP_IDS` is set | `applinks` for those paths and `webcredentials` for passkeys |
+| `/.well-known/assetlinks.json` | `APP_LINKS_ANDROID_PACKAGE` and `APP_LINKS_ANDROID_FINGERPRINTS` are set | `handle_all_urls` and `get_login_creds` for the package and its signing certificates |
+
+`scripts/app-links.ts` writes them after `vite build`, from the same build variables as the Turnstile and Paddle keys, and fails the build on a malformed id, package or fingerprint instead of publishing it. Caddy serves `/.well-known/*` as files only, without the SPA fallback, so a missing file is a 404 and not `index.html`; the Apple file has no extension and gets `Content-Type: application/json`. Without a mobile app nothing changes. The paths open the app only for users who have it installed; everyone else keeps the web flows.
+
