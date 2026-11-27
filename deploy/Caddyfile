@@ -41,6 +41,15 @@
 		respond `{"type":"/problems/not-found","title":"Not found","status":404}` 404
 	}
 
+	handle /.well-known/* {
+		import security
+		header Cache-Control "public, max-age=3600"
+		@association path /.well-known/apple-app-site-association
+		header @association Content-Type application/json
+		root * {$SITE_ROOT:/srv}
+		file_server
+	}
+
 	handle /assets/* {
 		import security
 		header >Cache-Control "public, max-age=31536000, immutable"
