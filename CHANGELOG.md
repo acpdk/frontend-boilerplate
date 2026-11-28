@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- The app is closed to search engines and bots: `public/robots.txt` disallows `/` for every user agent, `index.html` has `<meta name="robots" content="noindex, nofollow">`, and Caddy sends `X-Robots-Tag: noindex, nofollow, noarchive` on every response (static files, `/api` and errors). Covered by `e2e/robots.spec.ts`.
+
 ## 0.8.0
 
 The interface is the DK design system (`acpdk/diseno-base`). See `docs/design.md`.
