@@ -44,6 +44,7 @@ Then:
 
 - **Cache.** `/assets/*` is sent with `Cache-Control: public, max-age=31536000, immutable`; keep the default cache behavior (or a cache rule that respects origin headers) so the edge serves them. Pages are `no-cache`; API responses are `no-store`.
 - **Security.** WAF managed rules, a rate limiting rule on `/api/*`, HSTS with preload on the zone.
+- **Robots.** The app is never indexed: `robots.txt` disallows everything, `index.html` carries `noindex, nofollow` and Caddy adds `X-Robots-Tag: noindex, nofollow, noarchive` to every response, including `/api`. Turn off any Cloudflare managed `robots.txt` on this hostname so it does not replace the app's own. A crawler that obeys `robots.txt` never sees the `noindex`; the tag and header cover the ones that ignore it.
 - **Webhooks.** Point the Paddle notification destination at `https://app.example.com/api/v1/webhooks/paddle` and the Resend webhook at `https://app.example.com/api/v1/webhooks/resend`, as the backend documents. Caddy forwards them with their signature headers; the backend verifies them.
 
 ## Third-party services

@@ -17,6 +17,8 @@
 
 :{$PORT:8080} {
 	header -Server
+	# The app is private: no search engine indexes it and robots.txt disallows everything.
+	header X-Robots-Tag "noindex, nofollow, noarchive"
 
 	handle /api/v1/* {
 		request_body {
@@ -39,6 +41,12 @@
 	handle /api/* {
 		header Content-Type application/problem+json
 		respond `{"type":"/problems/not-found","title":"Not found","status":404}` 404
+	}
+
+	handle /robots.txt {
+		header Cache-Control "public, max-age=3600"
+		root * {$SITE_ROOT:/srv}
+		file_server
 	}
 
 	handle /.well-known/* {
@@ -71,12 +79,14 @@
 
 	handle_errors 413 {
 		header -Server
+		header X-Robots-Tag "noindex, nofollow, noarchive"
 		header Content-Type application/problem+json
 		respond `{"type":"/problems/payload-too-large","title":"Payload too large","status":413}` 413
 	}
 
 	handle_errors 502 503 504 {
 		header -Server
+		header X-Robots-Tag "noindex, nofollow, noarchive"
 		header Content-Type application/problem+json
 		header Cache-Control no-store
 		respond `{"type":"/problems/unavailable","title":"Service unavailable","status":502}` 502
@@ -84,6 +94,7 @@
 
 	handle_errors {
 		header -Server
+		header X-Robots-Tag "noindex, nofollow, noarchive"
 		header Cache-Control no-store
 	}
 }
