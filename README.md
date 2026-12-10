@@ -46,8 +46,16 @@ pnpm dev
 
 ## Security notes
 
-- Dependencies are adopted only after 14 days (60 for major versions), enforced by `pnpm-workspace.yaml` and Renovate. Install scripts run only for `esbuild`.
+- Dependencies are adopted only after 14 days (60 for major versions), enforced by `pnpm-workspace.yaml` and Dependabot. Install scripts run only for `esbuild`.
 - The CSP keeps scripts strict and allows inline styles, which Paddle.js needs. Fonts and icons are served from this origin. `PLAN.md` §8.1 lists why each third-party host is there.
 - Tokens from email links and OIDC callbacks are removed from the URL in `main.tsx` before anything else runs.
 - Trusted Types (`src/core/security/trusted-types.ts`): only the Turnstile and Paddle script URLs are allowed, and HTML only when it contains no `<`. Add new third-party scripts there and to the CSP, then load them under the production build: any violation fails the end-to-end tests.
 - Step-up and Turnstile challenges are retried by the API client (`src/core/api/client.ts`), so screens never handle them.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately, as [SECURITY.md](SECURITY.md) explains. Known limits and shortcuts are listed in [docs/debt.md](docs/debt.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE).

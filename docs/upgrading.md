@@ -39,7 +39,7 @@ Keep product changes out of upstream-owned paths. If you need something there, p
 
 ## Dependencies
 
-Renovate opens grouped pull requests weekly. pnpm refuses versions younger than 14 days (`minimumReleaseAge`), Renovate waits 60 days for major versions, and only `esbuild` may run install scripts (`allowBuilds`). Do not merge dependency updates without the full check and end-to-end run.
+Dependabot opens grouped pull requests weekly. pnpm refuses versions younger than 14 days (`minimumReleaseAge`), Dependabot waits 60 days for major versions, and only `esbuild` may run install scripts (`allowBuilds`). Do not merge dependency updates without the full check and end-to-end run.
 
 ## Upgrading the backend
 
