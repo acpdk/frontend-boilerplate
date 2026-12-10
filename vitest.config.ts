@@ -10,7 +10,7 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],
       exclude: ["**/*.test.{ts,tsx}", "src/routeTree.gen.ts", "src/core/api/schema.d.ts"],
-      // A floor at today's figures, so coverage can only rise; see docs/debt.md.
+      // A floor just under today's figures, raised as tests are added; see docs/debt.md.
       thresholds: { lines: 8, statements: 8, branches: 11, functions: 4 },
     },
   },

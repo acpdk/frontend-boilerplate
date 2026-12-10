@@ -36,7 +36,7 @@ pnpm dev
 | `pnpm build` | Production build and the 150 KB initial JavaScript budget |
 | `pnpm e2e` | Playwright end-to-end tests against a running frontend and backend |
 | `pnpm coverage` | Vitest with coverage; fails if it drops below today's floor (`vitest.config.ts`) |
-| `pnpm verify` | What CI runs without Docker: `check`, the API types check, `build`, `coverage` and `pnpm audit` |
+| `pnpm verify` | What CI runs without Docker, except `zizmor`: `check`, the API types check, `build`, `coverage`, `pnpm audit` and the `openapi.lock` check |
 
 ## Guides
 

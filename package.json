@@ -18,7 +18,7 @@
     "check": "biome ci && tsc && vitest run",
     "e2e": "playwright test",
     "coverage": "vitest run --coverage",
-    "verify": "pnpm check && pnpm api && pnpm build && git diff --exit-code -- src/core/api/schema.d.ts src/routeTree.gen.ts && pnpm coverage && pnpm audit"
+    "verify": "pnpm check && pnpm api && pnpm build && git diff --exit-code -- src/core/api/schema.d.ts src/routeTree.gen.ts && pnpm coverage && pnpm audit && sed -n 's/^sha256 = \"\\(.*\\)\"$/\\1  openapi.json/p' openapi.lock | sha256sum --check"
   },
   "dependencies": {
     "@paddle/paddle-js": "1.6.6",
