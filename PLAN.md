@@ -454,7 +454,8 @@ Each environment is one VPS running the backend stack and the frontend stack sid
 
 | Stage | Gate |
 |---|---|
-| Every push | `check`, contract diff (`pnpm api` must not change files), build with budgets, image build and `caddy validate`, `pnpm audit`, `zizmor` |
+| Pull request to `main` and merge queue (`ci-fast`) | `check`, contract diff (`pnpm api` must not change files), build with budgets; gitleaks |
+| Pull request to `main`, merge queue and nightly (`ci-full`) | image build and `caddy validate`, `pnpm audit`, `zizmor` |
 | Push to `main` | `release.yml` builds with the staging variables and pushes `ghcr.io/<repo>:staging` with SBOM and provenance |
 | Tag `v*` | Same with the production variables, pushed as `ghcr.io/<repo>:vX.Y.Z`; the job summary prints the digest |
 | Deploy | On the VPS: set `WEB_IMAGE` to the digest, `docker compose up -d` |
