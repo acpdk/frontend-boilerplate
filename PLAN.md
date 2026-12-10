@@ -92,7 +92,7 @@ The frontend conforms to the backend; it never requires a change to it and never
 
 ## 4. Technology Stack
 
-Exact versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. A release is adopted only when it is at least 14 days old, and a new major version only when it is at least 60 days old. pnpm enforces the 14 days (`minimumReleaseAge`) and Renovate enforces both.
+Exact versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. A release is adopted only when it is at least 14 days old, and a new major version only when it is at least 60 days old. pnpm enforces the 14 days (`minimumReleaseAge`) and Dependabot enforces both.
 
 | Concern | Choice |
 |---|---|
@@ -113,7 +113,7 @@ Exact versions are pinned at scaffold time and locked in `pnpm-lock.yaml`. A rel
 | End-to-end and accessibility | Playwright with `axe-core`, virtual WebAuthn authenticator |
 | Package manager | pnpm 12 with `minimumReleaseAge`, `trustPolicy: no-downgrade`, `strictDepBuilds` and an `allowBuilds` list (`esbuild`) |
 | Tool runtime | Node.js active LTS pinned in `.nvmrc` and `engines` |
-| Dependency updates | Renovate, 14-day minimum release age, weekly grouped PRs, no automerge for runtime packages |
+| Dependency updates | Dependabot, 14-day minimum release age, weekly grouped PRs, no automerge for runtime packages |
 
 Runtime dependencies are exactly: `react`, `react-dom`, `@tanstack/react-router`, `@tanstack/react-query`, `openapi-fetch`, `uqr` (TOTP QR code, zero dependencies, loaded only on the security page), `@paddle/paddle-js` (phase 4). Everything else is a dev dependency. A new runtime dependency needs a justification in its PR.
 
@@ -165,7 +165,7 @@ VPS ┌────────────────────────�
 ├── Dockerfile                    Caddy binary + built SPA on the backend's distroless base
 ├── .dockerignore                 only dist/ and the Caddyfile enter the image
 ├── pnpm-workspace.yaml           supply-chain settings
-├── renovate.json
+├── .github/dependabot.yml
 ├── openapi.json                  backend contract
 ├── openapi.lock                  backend commit and SHA-256 of openapi.json
 ├── scripts/                      contract types, precompression, size budget
@@ -403,7 +403,7 @@ Scripts stay strict: no inline scripts, no `eval`, three allowed hosts, and a Tr
 ### 8.3 Supply chain
 
 - `pnpm-lock.yaml` committed, `--frozen-lockfile` everywhere, install scripts blocked except an allowlist.
-- 14-day minimum release age in pnpm and Renovate.
+- 14-day minimum release age in pnpm and Dependabot.
 - `pnpm audit` on every PR and nightly.
 - GitHub Actions pinned by commit SHA, minimal `permissions:`, linted with `zizmor`.
 - Deploy only from CI with a scoped Cloudflare API token stored in a protected GitHub environment.
@@ -476,7 +476,7 @@ Each environment is one VPS running the backend stack and the frontend stack sid
 Each phase ends with green CI and a tagged release.
 
 ### Phase 1 — Foundation
-- Scaffold, strict tooling, Renovate, CI and deploy workflows
+- Scaffold, strict tooling, Dependabot, CI and deploy workflows
 - Worker proxy with tests, `wrangler.json`, `_headers`
 - API client, problem handling, router, query client, i18n, base UI and layout
 - Local development against the backend in Docker
