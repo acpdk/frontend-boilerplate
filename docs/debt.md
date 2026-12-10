@@ -9,8 +9,10 @@ The phases are those of making the four boilerplates public: **public** (the rep
 | Debt | Class | Why | Phase |
 |------|-------|-----|-------|
 | `main` is not protected, and secret scanning and push protection are off | Critical | GitHub offers them to private repositories only on paid plans, so a direct or force push to `main`, or a pushed secret, is not stopped | public: protect `main` (pull requests only, required checks, linear history, no force push or deletion) and turn both on |
+| Private vulnerability reporting is off | Critical | `SECURITY.md` asks for reports through the Security tab, which offers them only once it is on | public: turn it on |
+| `main` is not the default branch | Blocking | Dependabot, the issue forms and scheduled workflows read only the default branch, so they do not run | public: make `main` the default branch |
 | CI runs every job on every push to any branch, in one tier, with no merge queue | Minor | Slow feedback on pull requests, no nightly run, and a pull request is not tested on top of the latest `main` before it merges | 2 |
 | No coverage threshold | Minor | A change can drop tests without failing CI | 2 |
 | No single local command reproduces CI | Minor | Each job's steps must be run by hand (`pnpm check && pnpm build` covers the `check` job only) | 2 |
-| Dependabot has no lockfile maintenance, which Renovate had | Minor | Transitive dependencies are updated only with a direct one or by a security alert | 3: a scheduled job that refreshes `pnpm-lock.yaml`, if needed |
+| Dependabot does less than Renovate did: no lockfile maintenance, no updates of `.nvmrc` or of the `packageManager` pnpm version, and its support for pnpm 12 lockfiles is unconfirmed | Minor | Transitive dependencies, Node.js and pnpm are updated only by hand, a direct update or a security alert | 3: check Dependabot's first pnpm pull requests; update Node.js and pnpm by hand until then |
 | No release tags or release notes per version | Minor | Projects built on the template cannot pin or compare versions | 3: `v0.1.0` with its notes in `CHANGELOG.md` |
