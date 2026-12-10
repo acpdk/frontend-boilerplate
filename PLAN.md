@@ -213,7 +213,8 @@ VPS ┌────────────────────────�
 │       └── theme.css
 ├── e2e/                          Playwright specs, Paddle stub, test plans
 └── .github/workflows/
-    ├── ci.yml                    checks, contract, budgets, image build and Caddyfile validation
+    ├── ci-fast.yml               checks, contract and budgets
+    ├── ci-full.yml               image build, Caddyfile validation and audits
     └── release.yml               image to GHCR with SBOM and provenance
 ```
 
