@@ -35,6 +35,8 @@ pnpm dev
 | `pnpm design` | Copies the DK tokens, kit, fonts and icons from `../diseno-base` |
 | `pnpm build` | Production build and the 150 KB initial JavaScript budget |
 | `pnpm e2e` | Playwright end-to-end tests against a running frontend and backend |
+| `pnpm coverage` | Vitest with coverage; fails if it drops below today's floor (`vitest.config.ts`) |
+| `pnpm verify` | What CI runs without Docker, except `zizmor`: `check`, the API types check, `build`, `coverage`, `pnpm audit` and the `openapi.lock` check |
 
 ## Guides
 
@@ -59,7 +61,7 @@ CI runs in two tiers on GitHub-hosted runners. Every job is a required check on 
 | Tier | When | What it runs |
 |------|------|--------------|
 | `ci-fast` | every pull request to `main` and the merge queue | Biome, TypeScript, Vitest, the generated API types and the production build (`check`), and gitleaks over the history (`secrets`) |
-| `ci-full` | every pull request to `main`, the merge queue and every night | the container image with its Caddy configuration, `pnpm audit`, the OpenAPI lock check and `zizmor` |
+| `ci-full` | every pull request to `main`, the merge queue and every night | the container image with its Caddy configuration, `pnpm audit`, the OpenAPI lock check and `zizmor`, and test coverage (`pnpm coverage`) |
 
 The nightly run checks `main` against new advisories and base images even when nothing changed.
 

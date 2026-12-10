@@ -9,7 +9,7 @@ The phases are those of making the four boilerplates public: **2** (CI in tiers 
 | Debt | Class | Why | Phase |
 |------|-------|-----|-------|
 | No merge queue | Minor | A pull request is tested on its own branch, not on top of the latest `main`, so two pull requests that pass alone can break `main` together | 2: turn on the merge queue in the `main` ruleset; both tiers already run on `merge_group` |
-| No coverage threshold | Minor | A change can drop tests without failing CI | 2 |
-| No single local command reproduces CI | Minor | Each job's steps must be run by hand (`pnpm check && pnpm build` covers the `check` job only) | 2 |
+| Unit test coverage is about 9% of lines | Minor | Most screens are checked only by the end-to-end suite, which needs a running backend; the threshold in `vitest.config.ts` is a floor at today's figures, so it stops a drop but does not prove the screens | 3: unit tests for `src/core` and the features, raising the floor with each |
+| `pnpm verify` leaves out the container image | Minor | It needs Docker, so it runs only in `ci-full` | 3: a script that builds the image and validates its Caddy configuration, as CI does |
 | Dependabot does less than Renovate did: no lockfile maintenance, no updates of `.nvmrc` or of the `packageManager` pnpm version | Minor | Transitive dependencies, Node.js and pnpm are updated only by hand, a direct update or a security alert | 3: update Node.js and pnpm by hand |
 | No release tags or release notes per version | Minor | Projects built on the template cannot pin or compare versions | 3: `v0.1.0` with its notes in `CHANGELOG.md` |
