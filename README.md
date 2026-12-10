@@ -52,6 +52,17 @@ pnpm dev
 - Trusted Types (`src/core/security/trusted-types.ts`): only the Turnstile and Paddle script URLs are allowed, and HTML only when it contains no `<`. Add new third-party scripts there and to the CSP, then load them under the production build: any violation fails the end-to-end tests.
 - Step-up and Turnstile challenges are retried by the API client (`src/core/api/client.ts`), so screens never handle them.
 
+## Continuous integration
+
+CI runs in two tiers on GitHub-hosted runners. Every job is a required check on `main`.
+
+| Tier | When | What it runs |
+|------|------|--------------|
+| `ci-fast` | every pull request to `main` and the merge queue | Biome, TypeScript, Vitest, the generated API types and the production build (`check`), and gitleaks over the history (`secrets`) |
+| `ci-full` | every pull request to `main`, the merge queue and every night | the container image with its Caddy configuration, `pnpm audit`, the OpenAPI lock check and `zizmor` |
+
+The nightly run checks `main` against new advisories and base images even when nothing changed.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately, as [SECURITY.md](SECURITY.md) explains. Known limits and shortcuts are listed in [docs/debt.md](docs/debt.md).
