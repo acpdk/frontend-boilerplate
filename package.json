@@ -16,7 +16,9 @@
     "api": "node scripts/api.ts",
     "design": "node scripts/design.ts",
     "check": "biome ci && tsc && vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "coverage": "vitest run --coverage",
+    "verify": "pnpm check && pnpm api && pnpm build && git diff --exit-code -- src/core/api/schema.d.ts src/routeTree.gen.ts && pnpm coverage && pnpm audit"
   },
   "dependencies": {
     "@paddle/paddle-js": "1.6.6",
@@ -37,6 +39,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
+    "@vitest/coverage-v8": "5.1.0",
     "jsdom": "30.1.3",
     "openapi-typescript": "7.13.0",
     "typescript": "5.9.3",
