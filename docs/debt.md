@@ -8,7 +8,7 @@ The phases are those of making the four boilerplates public: **2** (CI in tiers 
 
 | Debt | Class | Why | Phase |
 |------|-------|-----|-------|
-| TypeScript stays on 6 and Dependabot skips 7 | Minor | `openapi-typescript` 7.13 calls the TypeScript compiler API, which TypeScript 7 no longer exposes, so `pnpm api` crashes | 2: drop the `ignore` in `.github/dependabot.yml` and update once `openapi-typescript` supports TypeScript 7 |
+| TypeScript stays on 6 and Dependabot skips 7 | Minor | `openapi-typescript` 7.13 calls the TypeScript compiler API, which TypeScript 7 no longer exposes, so `pnpm api` crashes; on 6 it runs, outside its declared `typescript ^5` peer range | 2: drop the `ignore` in `.github/dependabot.yml` and update once `openapi-typescript` supports TypeScript 7 |
 | No merge queue | Minor | A pull request is tested on its own branch, not on top of the latest `main`, so two pull requests that pass alone can break `main` together | 2: turn on the merge queue in the `main` ruleset; both tiers already run on `merge_group` |
 | Unit test coverage is about 9% of lines | Minor | Most screens are checked only by the end-to-end suite, which needs a running backend; the threshold in `vitest.config.ts` is a floor at today's figures, so it stops a drop but does not prove the screens | 3: unit tests for `src/core` and the features, raising the floor with each |
 | `pnpm verify` leaves out the container image | Minor | It needs Docker, so it runs only in `ci-full` | 3: a script that builds the image and validates its Caddy configuration, as CI does |
